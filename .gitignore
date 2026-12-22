@@ -3,3 +3,4 @@ sesion/
 tmp/
 .env
 *.log
+bin/

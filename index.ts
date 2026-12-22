@@ -236,11 +236,59 @@ async function abrirSocket(): Promise<void> {
         }
     });
 
+    sock.ev.on('groups.update', async (updates: any[]) => {
+        for (const u of updates || []) {
+            if (u?.subject) log.info(`grupo: ${u.subject}`);
+        }
+    });
+
+    sock.ev.on('group-participants.update', async (ev: any) => {
+        try {
+            const { id, participants, action } = ev || {};
+            if (!id || !participants?.length) return;
+            const db = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'database', 'grupos.json'), 'utf8') || '{}');
+            const cfg = db?.[id] || {};
+            if (action === 'add' && !cfg.welcome) return;
+            if (action === 'remove' && !cfg.bye) return;
+            const meta = await sock.groupMetadata(id).catch(() => null);
+            const grupo = meta?.subject || 'el grupo';
+            for (const p of participants) {
+                const jid = typeof p === 'string' ? p : p?.id;
+                if (!jid) continue;
+                const num = `@${String(jid).split('@')[0]}`;
+                const texto = action === 'add'
+                    ? `✦ Bienvenido/a ${num} a *${grupo}*`
+                    : `✦ Adiós ${num}, se fue de *${grupo}*`;
+                await sock.sendMessage(id, { text: texto, mentions: [jid] }).catch(() => null);
+            }
+        } catch {}
+    });
+
     sock.ev.on('messages.upsert', async ({ messages, type }: any) => {
         if (type !== 'notify') return;
         for (const msg of messages || []) {
             if (!msg?.message) continue;
             if (socketActivo !== sock && socketActivo) continue;
+            try {
+                const chat = msg?.key?.remoteJid || '';
+                if (chat.endsWith('@g.us') && !msg?.key?.fromMe) {
+                    const m = msg.message || {};
+                    const texto = String(m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.videoMessage?.caption || '');
+                    if (/chat\.whatsapp\.com|wa\.me\//i.test(texto)) {
+                        const db = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'database', 'grupos.json'), 'utf8') || '{}');
+                        if (db?.[chat]?.antilink) {
+                            const meta = await sock.groupMetadata(chat).catch(() => null);
+                            const autor = msg?.key?.participant;
+                            const esAdmin = (meta?.participants || []).some((p: any) => String(p.id).split('@')[0] === String(autor || '').split('@')[0] && p.admin);
+                            const botAdmin = (meta?.participants || []).some((p: any) => String(p.id).split('@')[0] === String(sock?.user?.id || '').split(':')[0].split('@')[0] && p.admin);
+                            if (esAdmin || !botAdmin) continue;
+                            await sock.sendMessage(chat, { text: `⛔ Enlace eliminado (${'@' + String(autor).split('@')[0]})`, mentions: [autor] }).catch(() => null);
+                            await sock.sendMessage(chat, { delete: msg.key }).catch(() => null);
+                            continue;
+                        }
+                    }
+                }
+            } catch {}
             const salida = await handler(sock, msg);
             logMensaje(msg, salida);
         }

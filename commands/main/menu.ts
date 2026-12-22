@@ -3,23 +3,25 @@ import { listaComandos } from '../../handler.ts';
 
 const ORDEN = ['main', 'info', 'download', 'tools', 'ia', 'stickers', 'admin', 'economy', 'fun', 'game', 'anime', 'owner', 'otros'];
 
-const INFO_CAT: Record<string, { nombre: string; emoji: string }> = {
-    main: { nombre: 'Main', emoji: '🌸' },
-    info: { nombre: 'Info', emoji: '💮' },
-    download: { nombre: 'Download', emoji: '🎀' },
-    tools: { nombre: 'Tools', emoji: '🌷' },
-    ia: { nombre: 'AI', emoji: '🤖' },
-    stickers: { nombre: 'Stickers', emoji: '✨' },
-    admin: { nombre: 'Admin', emoji: '🛡️' },
-    economy: { nombre: 'Economy', emoji: '💸' },
-    fun: { nombre: 'Fun', emoji: '💕' },
-    game: { nombre: 'Games', emoji: '🎮' },
-    anime: { nombre: 'Anime', emoji: '🦋' },
-    owner: { nombre: 'Owner', emoji: '👑' },
-    otros: { nombre: 'Others', emoji: '🌺' }
+const INFO_CAT: Record<string, { nombre: string; icono: string }> = {
+    main: { nombre: 'Main', icono: '◈' },
+    info: { nombre: 'Info', icono: '◇' },
+    download: { nombre: 'Download', icono: '⬇' },
+    tools: { nombre: 'Tools', icono: '⚙' },
+    ia: { nombre: 'AI', icono: '✷' },
+    stickers: { nombre: 'Stickers', icono: '✦' },
+    admin: { nombre: 'Admin', icono: '⛨' },
+    economy: { nombre: 'Economy', icono: '◆' },
+    fun: { nombre: 'Fun', icono: '❖' },
+    game: { nombre: 'Games', icono: '▶' },
+    anime: { nombre: 'Anime', icono: '✿' },
+    owner: { nombre: 'Owner', icono: '♛' },
+    otros: { nombre: 'Others', icono: '▪' }
 };
 
-const infoDe = (cat: string) => INFO_CAT[cat] || { nombre: cat.charAt(0).toUpperCase() + cat.slice(1), emoji: '🌺' };
+const infoDe = (cat: string) => INFO_CAT[cat] || { nombre: cat.charAt(0).toUpperCase() + cat.slice(1), icono: '▪' };
+
+const linea = (texto: string, ancho = 52) => texto.length > ancho ? texto.slice(0, ancho - 1) + '…' : texto;
 
 const juntar = () => {
     const cats = new Map<string, { cmd: string; desc: string }[]>();
@@ -29,7 +31,7 @@ const juntar = () => {
         const lista = Array.isArray(c.command) ? c.command.map(String) : [String(c.command)];
         const filas = cats.get(cat) || [];
         if (!filas.some((x) => x.cmd === lista[0])) {
-            filas.push({ cmd: lista[0], desc: c.description || 'Sin descripción' });
+            filas.push({ cmd: lista[0], desc: c.description || 'sin descripción' });
             total++;
         }
         cats.set(cat, filas);
@@ -50,18 +52,26 @@ export default {
         const { cats, orden, total } = juntar();
         const carg = String(args[0] || '').toLowerCase();
         const pie = config.footer;
+        const ancho = 27;
 
         if (carg && cats.has(carg)) {
             const cmds = cats.get(carg)!;
             const info = infoDe(carg);
-            let txt = `｡･:*˚:✧｡ ${info.emoji} ${info.nombre.toUpperCase()} ｡✧:˚*･｡\n╭───────────────\n`;
-            txt += `│ • Total: ${cmds.length} comandos\n`;
-            txt += `╰───────────────\n\n`;
-            for (const x of cmds) txt += `> ♡ ${p}${x.cmd} — ${x.desc}\n`;
-            txt += `\n╰─ By ${config.devName}`;
+            const titulo = `${info.icono} ${info.nombre.toUpperCase()}`;
+            let txt = `╭─── ── ──────── ── ───╮\n`;
+            txt += `   ${titulo}\n`;
+            txt += `╰─── ── ──────── ── ───╯\n\n`;
+            txt += `  ${cmds.length} comandos · prefijo ${p}\n\n`;
+            for (const x of cmds) {
+                txt += `  ▸ *${p}${x.cmd}*\n`;
+                txt += `     ${linea(x.desc)}\n`;
+            }
+            txt += `\n╭─ ─────────────────────\n`;
+            txt += `│  by ${config.devName}\n`;
+            txt += `╰───────────────────────`;
 
-            const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🏠 Menú', id: `${p}menu` }) }];
-            const clasicos = [{ text: '🏠 Menú', id: `${p}menu` }];
+            const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Volver al menú', id: `${p}menu` }) }];
+            const clasicos = [{ text: '◂ Volver al menú', id: `${p}menu` }];
             const imagen = config.banners?.[carg] || config.banner;
             const enviar = (conImagen: boolean) => sock.sendMessage(chat, {
                 ...(conImagen && imagen ? { image: { url: imagen }, caption: txt } : { text: txt }),
@@ -78,14 +88,20 @@ export default {
         }
 
         if (carg === 'all') {
-            let txt = `ꕤ ───── ✧ ⋆｡°✩ ✧ ───── ꕤ\n      ꒰ *MENÚ COMPLETO* ꒱ ♡\nꕤ ───── ✧ ⋆｡°✩ ✧ ───── ꕤ\n\n`;
-            txt += `╭┈ ↷ ୨୧\n│ ❀ 𝓞𝔀𝓷𝓮𝓻 » ${config.devName} ♡\n│ ⟡ Comandos » ${total} ⋆\n│ ✧ Prefijo » ( ${p} )\n╰──── ✧ ⋆｡°✩ ✧ ────⋆\n\n`;
+            let txt = `╭───── ⋆ ✦ ⋆ ─────╮\n     S A R A - B O T\n     menú completo\n╰───── ⋆ ✦ ⋆ ─────╯\n\n`;
+            txt += `  ▸ creador   ${config.devName}\n`;
+            txt += `  ▸ comandos  ${total}\n`;
+            txt += `  ▸ prefijo   ${p}\n\n`;
             for (const cat of orden) {
                 const info = infoDe(cat);
-                txt += `ꕤ ── ✧ 『 ${info.emoji} ${info.nombre.toUpperCase()} 』 ✧ ── ꕤ\n\n`;
-                for (const x of cats.get(cat)!) txt += `⟡ *${p}${x.cmd}*\n> ✦ ${x.desc}\n\n`;
+                txt += `╭─ ${info.icono} ${info.nombre.toUpperCase()} ${'─'.repeat(Math.max(3, ancho - info.nombre.length))}\n`;
+                for (const x of cats.get(cat)!) {
+                    txt += `│  ▸ ${p}${x.cmd}\n`;
+                    txt += `│     ${linea(x.desc)}\n`;
+                }
+                txt += `╰───────────────────────────\n\n`;
             }
-            txt += `ꕤ ── ✧ ⋆｡°✩ ✧ ── ꕤ\n> ✧ ${pie} · by ${config.devName} ✧`;
+            txt += `  ✦ ${pie} · by ${config.devName}`;
 
             const imagen = config.banners?.['main'] || config.banner;
             try {
@@ -97,23 +113,29 @@ export default {
 
         const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
         const rows = [
-            { title: '📋 TODO EL MENU', description: `Ver los ${total} comandos`, id: `${p}menu all` },
-            ...orden.map((c) => ({ title: `${infoDe(c).emoji} ${infoDe(c).nombre}`, description: `${cats.get(c)!.length} comandos`, id: `${p}menu ${c}` }))
+            { title: '✦  TODO EL MENU', description: `Ver los ${total} comandos`, id: `${p}menu all` },
+            ...orden.map((c) => ({ title: `${infoDe(c).icono}  ${infoDe(c).nombre}`, description: `${cats.get(c)!.length} comandos`, id: `${p}menu ${c}` }))
         ];
 
         const txt =
-`｡･:*˚:✧｡ MENU ${config.botName} ｡✧:˚*･｡
-╭─〔 Hola ${pushName} 〕─
-│ ✧ Creador: ${config.devName}
-│ ✧ Hora: ${hora}
-│ ✧ Total: ${total} cmds
-│ ✧ Prefijo: ( ${p} )
-│ ✧ By ${config.devName}
-╰───────────────
-> Selecciona una categoría`;
+`╭───── ⋆ ✦ ⋆ ─────╮
+     S A R A - B O T
+╰───── ⋆ ✦ ⋆ ─────╯
 
-        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Ver Categorías', sections: [{ title: 'Categorías ' + config.botName, highlight_label: config.botName, rows }] }) }];
-        const clasicos = [{ text: 'Ver Categorías', sections: [{ title: 'Categorías ' + config.botName, rows }] }];
+  hola, ${pushName}
+
+  ▸ creador   ${config.devName}
+  ▸ hora      ${hora}
+  ▸ comandos  ${total}
+  ▸ prefijo   ${p}
+
+╭─ ◈ CATEGORIAS ────────────
+│  ▸ abre la lista de abajo
+╰───────────────────────────
+  ✦ ${pie} · by ${config.devName}`;
+
+        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, highlight_label: config.botName, rows }] }) }];
+        const clasicos = [{ text: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, rows }] }];
         const imagen = config.banner;
 
         const enviar = (conImagen: boolean) => sock.sendMessage(chat, {

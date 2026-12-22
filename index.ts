@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { handler, cargarComandos } from './handler.ts';
 import { banner, log, caja, logMensaje } from './lib/consola.ts';
+import { ajustesDe } from './lib/grupos.ts';
 
 const CARPETA_SESION = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sesion');
 
@@ -95,6 +96,8 @@ async function pedirCodigo(sock: any, numero: string): Promise<void> {
 let numeroVinculacion = numeroUtil(process.env.SARA_NUMERO || '');
 let usarCodigo = false;
 let esQR = false;
+const cacheMensajes = new Map<string, string>();
+const registroFlood = new Map<string, { n: number; t: number }>();
 let socketActivo: any = null;
 let contextoAuth: any = null;
 let reintentoActivo = false;
@@ -274,6 +277,48 @@ async function abrirSocket(): Promise<void> {
                 if (chat.endsWith('@g.us') && !msg?.key?.fromMe) {
                     const m = msg.message || {};
                     const texto = String(m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.videoMessage?.caption || '');
+                    const cfg = ajustesDe(chat);
+                    if (cfg.bot === false) continue;
+
+                    if (m.protocolMessage?.type === 0 && m.protocolMessage?.key && cfg.antidelete) {
+                        const previo = cacheMensajes.get(m.protocolMessage.key.id);
+                        const autor = String(msg?.key?.participant || m.protocolMessage.key.participant || '').split('@')[0].split(':')[0];
+                        if (previo) {
+                            await sock.sendMessage(chat, {
+                                text: `🗑️ *Mensaje borrado*\n> ${'@' + autor}\n> _${String(previo).slice(0, 300)}_`,
+                                mentions: [String(msg?.key?.participant || m.protocolMessage.key.participant || '') + '@s.whatsapp.net']
+                            }).catch(() => null);
+                        }
+                        continue;
+                    }
+
+                    if (cfg.antitoxic && /\b(puta|puto|mierda|pendej\w*|conch\w*|cabr\w*n|idiota|imbecil|imbécil|maric\w*|zorra|culer\w*|verga|carajo|hijueputa)\b/i.test(texto)) {
+                        const meta = await sock.groupMetadata(chat).catch(() => null);
+                        const autor = msg?.key?.participant;
+                        const esAdmin = (meta?.participants || []).some((p: any) => String(p.id).split('@')[0] === String(autor || '').split('@')[0] && p.admin);
+                        const botAdmin = (meta?.participants || []).some((p: any) => String(p.id).split('@')[0] === String(sock?.user?.id || '').split(':')[0].split('@')[0] && p.admin);
+                        if (!esAdmin && botAdmin) {
+                            await sock.sendMessage(chat, { text: '⛔ Lenguaje no permitido.', mentions: [autor] }).catch(() => null);
+                            await sock.sendMessage(chat, { delete: msg.key }).catch(() => null);
+                            continue;
+                        }
+                    }
+
+                    const rl = registroFlood.get(`${chat}:${msg?.key?.participant}`) || { n: 0, t: 0 };
+                    const ahora = Date.now();
+                    if (ahora - rl.t < 3000) rl.n += 1; else { rl.n = 1; rl.t = ahora; }
+                    registroFlood.set(`${chat}:${msg?.key?.participant}`, rl);
+                    if (cfg.antispam && rl.n > 5) {
+                        await sock.sendMessage(chat, { delete: msg.key }).catch(() => null);
+                        if (rl.n === 6) await sock.sendMessage(chat, { text: `⛔ Suelta el flood ${'@' + String(msg?.key?.participant || '').split('@')[0]}`, mentions: [msg?.key?.participant] }).catch(() => null);
+                        continue;
+                    }
+
+                    if (texto) {
+                        cacheMensajes.set(msg?.key?.id || '', texto);
+                        if (cacheMensajes.size > 500) cacheMensajes.delete(cacheMensajes.keys().next().value as string);
+                    }
+
                     if (/chat\.whatsapp\.com|wa\.me\//i.test(texto)) {
                         const db = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'database', 'grupos.json'), 'utf8') || '{}');
                         if (db?.[chat]?.antilink) {

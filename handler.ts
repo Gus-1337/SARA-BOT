@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { esOwnerExtra } from './lib/owners.ts';
+import { resolverNumeros } from './lib/lid.ts';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const CARPETA_COMANDOS = path.join(RAIZ, 'commands');
@@ -120,9 +121,12 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
         }
 
         const sender = msg?.key?.participant || chat;
-        const numero = String(sender).split('@')[0].split(':')[0].replace(/\D/g, '');
         const digitos = (n: any) => String(n || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-        const isOwner = (config.owner || []).some((n) => digitos(n) === numero) || esOwnerExtra(numero);
+        const resueltos = await resolverNumeros(sock, msg, chat);
+        const numeros = resueltos.numeros;
+        const numero = numeros[0] || digitos(sender);
+        const duenos = (config.owner || []).map((n) => digitos(n)).filter(Boolean);
+        const isOwner = numeros.some((n) => duenos.includes(n) || esOwnerExtra(n));
 
         if ((cmd as any).owner && !isOwner) {
             await sock.sendMessage(chat, { text: 'ׅ ׄ ✿ Este comando solo puede ser utilizado por el dueño del bot.' }, { quoted: msg });

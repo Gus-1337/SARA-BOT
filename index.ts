@@ -13,6 +13,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
+import { guardarLids } from './lib/lid.ts';
 import { handler, cargarComandos } from './handler.ts';
 import { banner, log, caja, logMensaje } from './lib/consola.ts';
 import { ajustesDe } from './lib/grupos.ts';
@@ -192,6 +193,11 @@ async function abrirSocket(): Promise<void> {
 
     socketActivo = sock;
     sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('creds.update', () => {
+        const me: any = (sock as any)?.authState?.creds?.me || {};
+        if (me?.lid && me?.id) guardarLids({ [String(me.lid)]: String(me.id) });
+    });
 
     sock.ev.on('connection.update', async (u: any) => {
         const { connection, lastDisconnect, qr } = u;

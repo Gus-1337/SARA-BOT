@@ -62,11 +62,21 @@ export const listaComandos = (): Comando[] => [...new Set(comandos.values())];
 
 function textoDe(msg: any): string {
     const m = msg?.message || {};
+    if (m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+        try {
+            const params = JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
+            const id = params.id || params.selectedRowId || params.display_text || '';
+            if (id) return String(id).trim();
+        } catch {}
+    }
     return String(
         m.conversation ||
         m.extendedTextMessage?.text ||
         m.imageMessage?.caption ||
         m.videoMessage?.caption ||
+        m.templateButtonReplyMessage?.selectedId ||
+        m.buttonsResponseMessage?.selectedButtonId ||
+        m.listResponseMessage?.singleSelectReply?.selectedRowId ||
         ''
     ).trim();
 }

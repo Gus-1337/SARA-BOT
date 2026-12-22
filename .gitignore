@@ -4,3 +4,4 @@ tmp/
 .env
 *.log
 bin/
+restart-pendiente.json

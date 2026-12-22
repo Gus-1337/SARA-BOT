@@ -95,6 +95,29 @@ async function pedirCodigo(sock: any, numero: string): Promise<void> {
 let numeroVinculacion = numeroUtil(process.env.SARA_NUMERO || '');
 let usarCodigo = false;
 let esQR = false;
+let socketActivo: any = null;
+let contextoAuth: any = null;
+let reintentoActivo = false;
+
+export const reiniciarEnCaliente = async (): Promise<boolean> => {
+    const sock = socketActivo;
+    if (!sock) return false;
+    try {
+        socketActivo = null;
+        reintentoActivo = true;
+        try { (sock as any).ev?.removeAllListeners?.('connection.update'); } catch {}
+        try { (sock as any).ev?.removeAllListeners?.('messages.upsert'); } catch {}
+        try { await sock.end(undefined); } catch {}
+        try { (sock as any).ws?.close?.(); } catch {}
+        const total = await cargarComandos();
+        log.ok(`reinicio en caliente · ${total} comando(s)`);
+        await abrirSocket();
+        return true;
+    } catch (e: any) {
+        log.error('reinicio: ' + String(e?.message || e));
+        return false;
+    }
+};
 
 async function iniciar(): Promise<void> {
     console.log(banner(config.botName, config.footer));
@@ -102,7 +125,6 @@ async function iniciar(): Promise<void> {
     log.ok(`${total} comando(s) cargados`);
 
     let { state, saveCreds } = await useMultiFileAuthState(CARPETA_SESION);
-    const { version } = await fetchLatestBaileysVersion();
 
     if (!state.creds.registered) {
         let opcion = '';
@@ -138,6 +160,16 @@ async function iniciar(): Promise<void> {
         saveCreds = recargado.saveCreds;
     }
 
+    contextoAuth = { state, saveCreds };
+
+    await abrirSocket();
+}
+
+async function abrirSocket(): Promise<void> {
+    if (!contextoAuth) return;
+    const { state, saveCreds } = contextoAuth;
+    const { version } = await fetchLatestBaileysVersion();
+
     qrYaSalio = false;
     codigoPedidoEnConexion = false;
 
@@ -155,6 +187,7 @@ async function iniciar(): Promise<void> {
         syncFullHistory: false
     });
 
+    socketActivo = sock;
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (u: any) => {
@@ -179,17 +212,27 @@ async function iniciar(): Promise<void> {
         }
 
         if (connection === 'open') {
+            reintentoActivo = false;
+            try {
+                const aviso = path.join(process.cwd(), 'restart-pendiente.json');
+                if (fs.existsSync(aviso)) {
+                    const { chat } = JSON.parse(fs.readFileSync(aviso, 'utf8'));
+                    fs.unlinkSync(aviso);
+                    if (chat) sock.sendMessage(chat, { text: '╭───── ⋆ ✦ ⋆ ─────╮\n     REINICIO COMPLETO\n╰───── ⋆ ✦ ⋆ ─────╯' }).catch(() => null);
+                }
+            } catch {}
             caja(config.botName, [['estado', 'conectado'], ['prefijo', config.prefix], ['modo', config.selfReply ? 'responde a si mismo' : 'solo otros']]);
         }
 
         if (connection === 'close') {
+            if (reintentoActivo && socketActivo !== sock) return;
             const codigo = (lastDisconnect?.error as any)?.output?.statusCode;
             if (codigo === DisconnectReason.loggedOut) {
                 log.error('sesion cerrada');
                 process.exit(1);
             }
             log.warn(`reconectando (${codigo ?? '-'})`);
-            setTimeout(() => iniciar().catch(console.error), 3000);
+            setTimeout(() => abrirSocket().catch(console.error), 3000);
         }
     });
 
@@ -197,6 +240,7 @@ async function iniciar(): Promise<void> {
         if (type !== 'notify') return;
         for (const msg of messages || []) {
             if (!msg?.message) continue;
+            if (socketActivo !== sock && socketActivo) continue;
             const salida = await handler(sock, msg);
             logMensaje(msg, salida);
         }

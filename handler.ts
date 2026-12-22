@@ -11,6 +11,7 @@ export interface Comando {
     description?: string;
     category?: string;
     group?: boolean;
+    owner?: boolean;
     run: (ctx: Contexto) => Promise<any> | any;
 }
 
@@ -46,7 +47,7 @@ export async function cargarComandos(): Promise<number> {
 
     for (const archivo of archivos) {
         try {
-            const modulo = await import(`file://${archivo}`);
+            const modulo = await import(`file://${archivo}?update=${Date.now()}`);
             const cmd: Comando = modulo.default || modulo;
             if (!cmd?.command || typeof cmd.run !== 'function') continue;
             const alias = Array.isArray(cmd.command) ? cmd.command : [cmd.command];
@@ -108,6 +109,11 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
         const sender = msg?.key?.participant || chat;
         const numero = String(sender).split('@')[0].split(':')[0].replace(/\D/g, '');
         const isOwner = (config.owner || []).some((n) => n.replace(/\D/g, '') === numero);
+
+        if ((cmd as any).owner && !isOwner) {
+            await sock.sendMessage(chat, { text: '「✦」 Solo el owner puede usar este comando.' }, { quoted: msg });
+            return usado + nombre;
+        }
 
         const ctx: Contexto = {
             sock,

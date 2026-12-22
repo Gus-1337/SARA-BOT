@@ -27,6 +27,7 @@ export interface Contexto {
     isGroup: boolean;
     isOwner: boolean;
     pushName: string;
+    comando: string;
     reply: (texto: string) => Promise<any>;
 }
 
@@ -128,6 +129,7 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
             isGroup: chat.endsWith('@g.us'),
             isOwner,
             pushName: String(msg?.pushName || 'Usuario'),
+            comando: nombre,
             reply: (t: string) => sock.sendMessage(chat, { text: t }, { quoted: msg })
         };
 

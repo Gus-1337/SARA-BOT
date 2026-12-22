@@ -1,6 +1,7 @@
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { webpDeBuffer } from '../../lib/sticker.ts';
 import { config } from '../../config.ts';
+import { leerMeta } from '../../lib/meta.ts';
 
 const desenvolver = (m: any) => {
     let actual = m?.message || {};
@@ -62,11 +63,12 @@ export default {
     command: ['sticker', 's', 'stiker'],
     description: 'Convierte una imagen o video en sticker',
     category: 'stickers',
-    run: async ({ sock, msg, chat, args, reply, pushName, usedPrefix, text }: any) => {
+    run: async ({ sock, msg, chat, args, reply, pushName, usedPrefix, sender }: any) => {
         const propio = String((args || []).join(' ') || '').trim();
         const partes = /^(.+?)\|(.+)$/.exec(propio);
-        const packname = partes?.[1]?.trim() || config.botName;
-        const author = partes?.[2]?.trim() || String(pushName || config.devName).trim();
+        const meta = leerMeta(sender);
+        const packname = partes?.[1]?.trim() || meta.pack || config.botName;
+        const author = partes?.[2]?.trim() || meta.author || String(pushName || config.devName).trim();
 
         const media = detectar(msg);
         if (!media.tipo) {

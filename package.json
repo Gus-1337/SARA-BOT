@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@whiskeysockets/baileys": "github:Andresv27728/baileys-beta",
     "chalk": "^5.4.1",
     "pino": "^9.6.0",

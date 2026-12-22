@@ -11,12 +11,12 @@ const ESCALA = 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(
 const temporal = (ext: string) =>
     path.join(carpetaTmp(), `sticker-${randomBytes(6).toString('hex')}.${ext}`);
 
-const crearExif = (packname: string, author: string): Buffer => {
+const crearExif = (packname: string, author: string, emojis: string[] = ['✨']): Buffer => {
     const json = {
         'sticker-pack-id': 'com.sarabot.sticker',
         'sticker-pack-name': String(packname ?? ''),
         'sticker-pack-publisher': String(author ?? ''),
-        emojis: ['✨']
+        emojis
     };
     const atributo = Buffer.from([
         0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
@@ -29,14 +29,14 @@ const crearExif = (packname: string, author: string): Buffer => {
     return exif;
 };
 
-export const conExif = (webp: Buffer, packname: string, author: string): Buffer => {
+export const conExif = (webp: Buffer, packname: string, author: string, emojis: string[] = ['✨']): Buffer => {
     if (
         !Buffer.isBuffer(webp) || webp.length < 16 ||
         webp.toString('ascii', 0, 4) !== 'RIFF' ||
         webp.toString('ascii', 8, 12) !== 'WEBP'
     ) return webp;
 
-    const datos = crearExif(packname, author);
+    const datos = crearExif(packname, author, emojis);
     const partes: Array<{ id: string; data: Buffer }> = [];
     let offset = 12;
     let tieneVp8x = false;

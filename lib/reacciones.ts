@@ -1,3 +1,5 @@
+import { asegurarFfmpeg, correrPipe } from './ffmpeg.ts';
+
 const UA = 'SARA-BOT/1.0 (https://github.com/Gus-1337/SARA-BOT)';
 
 const NEKOS = 'https://nekos.best/api/v2';
@@ -24,13 +26,6 @@ const bajar = async (url: string): Promise<Buffer> => {
     return buf;
 };
 
-const revivirGif = (buffer: Buffer): Buffer => {
-    if (buffer.length < 5000 || buffer.subarray(0, 6).toString('ascii') !== 'GIF89a') return buffer;
-    const copia = Buffer.from(buffer);
-    copia.set([0x21, 0xFF, 0x0B], 6);
-    return copia;
-};
-
 export const bajarReaccion = async (inter: string): Promise<Buffer> => {
     const key = inter.toLowerCase();
     const guardado = cache.get(key);
@@ -44,7 +39,7 @@ export const bajarReaccion = async (inter: string): Promise<Buffer> => {
             const res = await fetch(`${NEKOS}/${key}?amount=1`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
             const d: any = await res.json();
             const url = d?.results?.[0]?.url;
-            if (url) buf = revivirGif(await bajar(url));
+            if (url) buf = await bajar(url);
         } catch (e: any) {
             ultimoError = String(e?.message || e);
         }
@@ -127,4 +122,34 @@ export const fraseDe = (inter: string, autor: string, objetivo: string | null): 
     };
     if (solas[k]) return `*${autor}* ${solas[k][Math.floor(Math.random() * solas[k].length)]}`;
     return `*${autor}* hace ${k}`;
+};
+
+const cacheMp4 = new Map<string, { buf: Buffer; ms: number }>();
+
+const aMp4 = async (gif: Buffer): Promise<Buffer> => {
+    const ok = await asegurarFfmpeg();
+    if (!ok) throw new Error('no hay ffmpeg para convertir el gif');
+    const { salida } = await correrPipe([
+        '-hide_banner', '-loglevel', 'error',
+        '-i', 'pipe:0',
+        '-an',
+        '-vf', 'scale=360:-2:force_original_aspect_ratio=decrease:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2,fps=15',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32',
+        '-pix_fmt', 'yuv420p', '-profile:v', 'baseline', '-level', '3.1',
+        '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
+        '-f', 'mp4', 'pipe:1'
+    ], gif, 90000);
+    if (salida.length < 8000) throw new Error('el mp4 salió vacío');
+    return salida;
+};
+
+export const bajarReaccionMp4 = async (inter: string): Promise<Buffer> => {
+    const key = inter.toLowerCase();
+    const guardado = cacheMp4.get(key);
+    if (guardado && Date.now() - guardado.ms < TTL) return guardado.buf;
+    const gif = await bajarReaccion(key);
+    const mp4 = await aMp4(gif);
+    cacheMp4.set(key, { buf: mp4, ms: Date.now() });
+    if (cacheMp4.size > 40) cacheMp4.delete(cacheMp4.keys().next().value as string);
+    return mp4;
 };

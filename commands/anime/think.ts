@@ -1,4 +1,4 @@
-import { bajarReaccion, objetivoDe, fraseDe } from '../../lib/reacciones.ts';
+import { bajarReaccionMp4, objetivoDe, fraseDe } from '../../lib/reacciones.ts';
 
 export default {
     command: ['think', 'pensar'],
@@ -11,7 +11,7 @@ export default {
 
         await sock.sendMessage(chat, { react: { text: '⏳', key: msg.key } }).catch(() => null);
         try {
-            const buffer = await bajarReaccion('think');
+            const buffer = await bajarReaccionMp4('think');
             await sock.sendMessage(chat, {
                 video: buffer,
                 gifPlayback: true,

@@ -11,6 +11,38 @@ const caja = (titulo: string, lineas: string[], pie = 'SARA') =>
 
 ` + lineas.filter(Boolean).map((l) => `  ▸ ${l}`).join('\n') + `\n\n  ✦ ${pie}`;
 
+const abre = (n: number, dec = 1) => {
+    const u = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']] as const;
+    for (const [v, s] of u) {
+        if (n >= v) return (n / v).toFixed(dec) + s;
+    }
+    return String(n);
+};
+
+const durBonita = (s: number) => {
+    if (!s) return '—';
+    const m = Math.floor(s / 60), seg = Math.round(s % 60);
+    if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m ${seg}s`;
+    return `${m}m ${seg}s`;
+};
+
+const ficha = (datos: { titulo: string; canal: string; dur: number; vistas: number; likes: number; url: string }) =>
+`₍ᐢ..ᐢ₎ ּ ֶָ֢𖹭 . \`ᥡᦅ𝗎ƚ𝗎bᧉ 𝗉𝗅αᥡ\`
+
+${datos.titulo}
+
+❀̫፝֟͜͡ ⁝⁝ cα𝗇αl: ${datos.canal}
+
+✿̫፝֟͜͡ ⁝⁝ d𝗎ꭇαcꪱó𝗇: ${durBonita(datos.dur)}
+
+❀̫፝֟͜͡ ⁝⁝ vꪱ𝗌ƚα𝗌: ${datos.vistas ? abre(datos.vistas) : '—'}
+
+✿̫፝֟͜͡ ⁝⁝ 𝗆ᧉ g𝗎𝗌ƚα: ${datos.likes ? abre(datos.likes) : '—'}
+
+❀̫፝֟͜͡ ⁝⁝ 𝗎ꭇ𝗅: ${datos.url}
+
+𖹭 ֶָ֢ dᧉ𝗌cαꭇgα𝗇dᦅ α𝗎dꪱᦅ...`;
+
 const idDe = (e: string): string | null => {
     const m = String(e).match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/) || String(e).match(/^([\w-]{11})$/);
     return m ? m[1] : null;
@@ -69,7 +101,8 @@ const pagina = async (id: string) => {
     const d = extraerJson(await res.text(), 'ytInitialPlayerResponse');
     if (!d) return { det: {} as any, formatos: [] as any[], estado: null };
     const fs = [...(d?.streamingData?.formats || []), ...(d?.streamingData?.adaptiveFormats || [])].filter((f: any) => f.url);
-    return { det: d.videoDetails || {}, formatos: fs, estado: d?.playabilityStatus?.status || null };
+    const vd = d.videoDetails || {};
+    return { det: vd, formatos: fs, estado: d?.playabilityStatus?.status || null };
 };
 
 const porApi = async (id: string) => {
@@ -81,7 +114,8 @@ const porApi = async (id: string) => {
     });
     const d: any = await res.json();
     const fs = [...(d?.streamingData?.formats || []), ...(d?.streamingData?.adaptiveFormats || [])].filter((f: any) => f.url);
-    return { det: d?.videoDetails || {}, formatos: fs, estado: d?.playabilityStatus?.status || null };
+    const vd = d?.videoDetails || {};
+    return { det: vd, formatos: fs, estado: d?.playabilityStatus?.status || null };
 };
 
 const RESPALDOS = [
@@ -148,6 +182,25 @@ const bajar = async (url: string): Promise<Buffer> => {
     );
     if (partes.some((p) => !p.sigue)) return revisar(partes[0].buf);
     return revisar(Buffer.concat(partes.map((p) => p.buf)));
+};
+
+const datosDeHtml = async (id: string): Promise<{ vistas: number; likes: number }> => {
+    try {
+        const res = await fetch('https://www.youtube.com/watch?v=' + id + '&hl=es', {
+            headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9' },
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!res.ok) return { vistas: 0, likes: 0 };
+        const html = await res.text();
+        const mv = html.match(/"viewCount":"(\d+)"/) || html.match(/"viewCount":(\d+)/);
+        const ml = html.match(/"likeCount":"(\d+)"/) || html.match(/"likeCount":(\d+)/) || html.match(/like this video along with ([\d.,]+)/i);
+        return {
+            vistas: mv ? Number(mv[1]) || 0 : 0,
+            likes: ml ? Number(String(ml[1]).replace(/[.,]/g, '')) || 0 : 0
+        };
+    } catch {
+        return { vistas: 0, likes: 0 };
+    }
 };
 
 const miniatura = async (id: string): Promise<Buffer | null> => {
@@ -227,7 +280,7 @@ export default {
         try {
             const id = idDe(consulta) || (await buscar(consulta));
             const { buf, ext, det, fuente, calidad } = await conseguir(id);
-            const titulo = det?.title || 'audio';
+            const titulo = String(det?.title || 'audio').toUpperCase();
             const canal = det?.author || '—';
             const dur = mmss(aSegundos(det?.lengthSeconds));
 
@@ -240,15 +293,18 @@ export default {
                 ]) });
             }
 
-            const ficha = caja('PLAY', [
+            const html = await datosDeHtml(id);
+            const texto = ficha({
                 titulo,
-                `👤 ${canal} · ⏱️ ${dur}`,
-                `📦 ${(buf.length / 1048576).toFixed(1)} MB · 🗂️ ${ext}`,
-                `vía ${fuente}`
-            ]);
+                canal,
+                dur: aSegundos(det?.lengthSeconds),
+                vistas: html.vistas,
+                likes: html.likes,
+                url: 'https://youtu.be/' + id
+            });
             const foto = await miniatura(id);
-            if (foto) await responder({ image: foto, caption: ficha });
-            else await responder({ text: ficha });
+            if (foto) await responder({ image: foto, caption: texto });
+            else await responder({ text: texto });
 
             return responder({
                 audio: buf,

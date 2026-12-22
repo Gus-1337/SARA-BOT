@@ -5,3 +5,4 @@ tmp/
 *.log
 bin/
 restart-pendiente.json
+database/

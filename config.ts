@@ -5,7 +5,7 @@ export const config = {
 
     prefix: '.',
 
-    owner: ['51999000000'],
+    owner: ['51964195554'],
 
     selfReply: true,
 

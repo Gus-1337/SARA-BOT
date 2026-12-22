@@ -11,6 +11,8 @@ export const config = {
 
     footer: 'SARA-BOT',
 
+    coin: 'Yenes',
+
     banner: 'https://d0mwa043ankuvadx.public.blob.vercel-storage.com/nyx/XybE27Y.jpg',
 
     banners: {} as Record<string, string>

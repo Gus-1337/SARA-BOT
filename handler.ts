@@ -71,27 +71,28 @@ function textoDe(msg: any): string {
     ).trim();
 }
 
-export async function handler(sock: any, msg: any): Promise<void> {
+export async function handler(sock: any, msg: any): Promise<string | null> {
     try {
         const chat = msg?.key?.remoteJid || '';
-        if (!chat) return;
-        if (msg?.key?.fromMe && !config.selfReply) return;
+        if (!chat) return null;
+        if (msg?.key?.fromMe && !config.selfReply) return null;
 
         const text = textoDe(msg);
-        if (!text) return;
+        if (!text) return null;
 
         const prefijos = Array.isArray(config.prefix) ? config.prefix : [config.prefix];
         const usado = prefijos.find((p) => p && text.startsWith(p));
-        if (!usado) return;
+        if (!usado) return null;
 
         const cuerpo = text.slice(usado.length).trim();
         const [nombreRaw, ...args] = cuerpo.split(/\s+/);
         const nombre = String(nombreRaw || '').toLowerCase();
         const cmd = comandos.get(nombre);
-        if (!cmd) return;
+        if (!cmd) return null;
 
         if (cmd.group && !chat.endsWith('@g.us')) {
-            return sock.sendMessage(chat, { text: '「✦」 Este comando solo funciona en grupos.' }, { quoted: msg });
+            await sock.sendMessage(chat, { text: '「✦」 Este comando solo funciona en grupos.' }, { quoted: msg });
+            return usado + nombre;
         }
 
         const sender = msg?.key?.participant || chat;
@@ -113,7 +114,9 @@ export async function handler(sock: any, msg: any): Promise<void> {
         };
 
         await cmd.run(ctx);
+        return usado + nombre;
     } catch (e: any) {
         console.log('[SARA] error en handler:', String(e?.message || e).slice(0, 200));
+        return null;
     }
 }

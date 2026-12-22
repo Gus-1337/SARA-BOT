@@ -14,6 +14,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { handler, cargarComandos } from './handler.ts';
+import { banner, log, caja, logMensaje } from './lib/consola.ts';
 
 const CARPETA_SESION = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sesion');
 
@@ -79,13 +80,13 @@ async function pedirCodigo(sock: any, numero: string): Promise<void> {
 
         intentosCodigo = 0;
         console.log(chalk.bold.cyan(`\n${codigoEnCajas(codigo)}`));
-        console.log(chalk.white(`   +${num}: `) + chalk.bold.green(codigo));
+        caja('VINCULACION', [['numero', '+' + num], ['codigo', codigo]]);
     } catch (err: any) {
         intentosCodigo += 1;
         const espera = Math.min(120_000, 5_000 * 2 ** (intentosCodigo - 1));
         const motivo = String(err?.output?.payload?.message || err?.message || err).slice(0, 90);
-        console.log(chalk.red('[SARA] falla al generar el código:'), motivo);
-        console.log(chalk.yellow(`[SARA] reintento ${intentosCodigo} en ${Math.round(espera / 1000)} s`));
+        log.error('codigo fallo: ' + motivo);
+        log.warn(`reintento ${intentosCodigo} en ${Math.round(espera / 1000)} s`);
         limpiarSesion();
         setTimeout(() => iniciar().catch(console.error), espera);
     }
@@ -96,17 +97,14 @@ let usarCodigo = false;
 let esQR = false;
 
 async function iniciar(): Promise<void> {
-    await cargarComandos();
+    console.log(banner(config.botName, config.footer));
+    const total = await cargarComandos();
+    log.ok(`${total} comando(s) cargados`);
 
     let { state, saveCreds } = await useMultiFileAuthState(CARPETA_SESION);
     const { version } = await fetchLatestBaileysVersion();
 
     if (!state.creds.registered) {
-        console.log(chalk.cyan(`
-      ${config.botName}
-      Powered by ${config.footer}
-`));
-
         let opcion = '';
         if (methodCodeQR) opcion = '1';
         else if (methodCode) opcion = '2';
@@ -172,25 +170,25 @@ async function iniciar(): Promise<void> {
         if (qr && esQR) {
             try {
                 const qrTerminal = await qrcode.toString(qr, { type: 'terminal', small: true });
-                console.log(chalk.bold.cyan('\n[ QR ]\n'));
+                log.info('escanea el QR:');
                 console.log(qrTerminal);
             } catch (err) {
-                console.log(chalk.red('[SARA] qr error:'), err);
+                log.error('qr: ' + String(err));
                 console.log(qr);
             }
         }
 
         if (connection === 'open') {
-            console.log(chalk.bold.cyan(`\n✿ ${config.botName} conectado ✰\n`));
+            caja(config.botName, [['estado', 'conectado'], ['prefijo', config.prefix], ['modo', config.selfReply ? 'responde a si mismo' : 'solo otros']]);
         }
 
         if (connection === 'close') {
             const codigo = (lastDisconnect?.error as any)?.output?.statusCode;
             if (codigo === DisconnectReason.loggedOut) {
-                console.log(chalk.red('[SARA] sesión cerrada'));
+                log.error('sesion cerrada');
                 process.exit(1);
             }
-            console.log(chalk.yellow(`[SARA] reconectando (${codigo ?? '-'})`));
+            log.warn(`reconectando (${codigo ?? '-'})`);
             setTimeout(() => iniciar().catch(console.error), 3000);
         }
     });
@@ -199,16 +197,17 @@ async function iniciar(): Promise<void> {
         if (type !== 'notify') return;
         for (const msg of messages || []) {
             if (!msg?.message) continue;
-            await handler(sock, msg);
+            const salida = await handler(sock, msg);
+            logMensaje(msg, salida);
         }
     });
 }
 
 process.on('unhandledRejection', (e: any) => {
-    console.log(chalk.red('[SARA]'), String(e?.message || e).slice(0, 200));
+    log.error(String(String(e?.message || e).slice(0, 200)));
 });
 
 iniciar().catch((e) => {
-    console.error(chalk.red('[SARA]'), e);
+    log.error(String(e));
     process.exit(1);
 });

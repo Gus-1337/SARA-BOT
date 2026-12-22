@@ -1,8 +1,3 @@
-/**
- * SARA-BOT — Handler
- * Recibe cada mensaje, lee el comando y lo ejecuta.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +30,6 @@ export interface Contexto {
 
 const comandos = new Map<string, Comando>();
 
-/** Carga todos los archivos de commands/ (y subcarpetas) una sola vez. */
 export async function cargarComandos(): Promise<number> {
     comandos.clear();
     if (!fs.existsSync(CARPETA_COMANDOS)) return 0;
@@ -66,7 +60,6 @@ export async function cargarComandos(): Promise<number> {
 
 export const listaComandos = (): Comando[] => [...new Set(comandos.values())];
 
-/** Devuelve el texto del mensaje (texto, imagen con pie, etc.) */
 function textoDe(msg: any): string {
     const m = msg?.message || {};
     return String(
@@ -78,7 +71,6 @@ function textoDe(msg: any): string {
     ).trim();
 }
 
-/** Procesa un mensaje entrante. */
 export async function handler(sock: any, msg: any): Promise<void> {
     try {
         const chat = msg?.key?.remoteJid || '';

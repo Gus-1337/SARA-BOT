@@ -1,9 +1,3 @@
-/**
- * SARA-BOT — Inicio
- * Conecta a WhatsApp (Baileys de Andrés, la misma de AKAME-MD).
- * Al primer arranque pregunta cómo vincular: QR o código de 8 dígitos.
- */
-
 import makeWASocket, {
     useMultiFileAuthState,
     DisconnectReason,
@@ -21,8 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { handler, cargarComandos } from './handler.ts';
 
-const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const CARPETA_SESION = path.join(RAIZ, 'sesion');
+const CARPETA_SESION = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sesion');
 
 const methodCodeQR = process.argv.includes('--qr');
 const methodCode = process.argv.includes('--code');
@@ -78,29 +71,21 @@ const esperarSocketListo = async (sock: any, ms = 20000): Promise<boolean> => {
 async function pedirCodigo(sock: any, numero: string): Promise<void> {
     try {
         const num = numeroUtil(numero);
-        if (!num) throw new Error('el número no tiene código de país (ej: 51999000000)');
-        if (!(await esperarSocketListo(sock, 20000))) throw new Error('la conexión con WhatsApp no abrió');
+        if (!num) throw new Error('numero invalido');
+        if (!(await esperarSocketListo(sock, 20000))) throw new Error('socket no abrio');
 
         const codigo = soloCodigo(await sock.requestPairingCode(num));
-        if (codigo.length !== 8) throw new Error(`WhatsApp devolvió un código raro (${codigo || 'vacío'})`);
+        if (codigo.length !== 8) throw new Error(`codigo raro (${codigo || 'vacio'})`);
 
         intentosCodigo = 0;
         console.log(chalk.bold.cyan(`\n${codigoEnCajas(codigo)}`));
-        console.log(chalk.white(`   Código para +${num}: `) + chalk.bold.green(codigo));
-        console.log(chalk.gray('   ▸ Escribelo en WhatsApp → Dispositivos vinculados → "Vincular con el número de teléfono".\n'));
+        console.log(chalk.white(`   +${num}: `) + chalk.bold.green(codigo));
     } catch (err: any) {
         intentosCodigo += 1;
         const espera = Math.min(120_000, 5_000 * 2 ** (intentosCodigo - 1));
         const motivo = String(err?.output?.payload?.message || err?.message || err).slice(0, 90);
         console.log(chalk.red('[SARA] falla al generar el código:'), motivo);
-        console.log(chalk.yellow(
-            '\n   ▸ Casi siempre es una de estas:\n' +
-            '       1) Ese número todavía tiene un dispositivo vinculado\n' +
-            '          (WhatsApp → Dispositivos vinculados → cerrá la sesión vieja).\n' +
-            '       2) Se pidieron muchos códigos seguidos: WhatsApp bloquea un rato (10-15 min).\n' +
-            '       3) Se cortó justo mientras vinculaba: volvé a intentar.\n' +
-            `     Reintento ${intentosCodigo} en ${Math.round(espera / 1000)} s...\n`
-        ));
+        console.log(chalk.yellow(`[SARA] reintento ${intentosCodigo} en ${Math.round(espera / 1000)} s`));
         limpiarSesion();
         setTimeout(() => iniciar().catch(console.error), espera);
     }
@@ -141,9 +126,9 @@ async function iniciar(): Promise<void> {
         esQR = opcion === '1';
 
         if (usarCodigo && !numeroVinculacion) {
-            numeroVinculacion = numeroUtil(await preguntar(chalk.bold.white('Ingrese el número de WhatsApp (ej: +51999000000)\n---> ')));
+            numeroVinculacion = numeroUtil(await preguntar(chalk.bold.white('numero: ')));
             if (!numeroVinculacion) {
-                console.log(chalk.red('[SARA] número inválido. Reiniciá y probá de nuevo.'));
+                console.log(chalk.red('[SARA] numero invalido'));
                 process.exit(1);
             }
         }
@@ -187,25 +172,25 @@ async function iniciar(): Promise<void> {
         if (qr && esQR) {
             try {
                 const qrTerminal = await qrcode.toString(qr, { type: 'terminal', small: true });
-                console.log(chalk.bold.cyan('\n[ QR ] ESCANEA EL SIGUIENTE CÓDIGO QR:\n'));
+                console.log(chalk.bold.cyan('\n[ QR ]\n'));
                 console.log(qrTerminal);
             } catch (err) {
-                console.log(chalk.red('[SARA] no pude dibujar el QR:'), err);
+                console.log(chalk.red('[SARA] qr error:'), err);
                 console.log(qr);
             }
         }
 
         if (connection === 'open') {
-            console.log(chalk.bold.cyan(`\n✿ ${config.botName} conectado y listo ✰\n`));
+            console.log(chalk.bold.cyan(`\n✿ ${config.botName} conectado ✰\n`));
         }
 
         if (connection === 'close') {
             const codigo = (lastDisconnect?.error as any)?.output?.statusCode;
             if (codigo === DisconnectReason.loggedOut) {
-                console.log(chalk.red('[SARA] sesión cerrada. Borrá la carpeta "sesion" y volvé a iniciar.'));
+                console.log(chalk.red('[SARA] sesión cerrada'));
                 process.exit(1);
             }
-            console.log(chalk.yellow(`[SARA] conexión cerrada (${codigo ?? 'sin código'}), reconectando...`));
+            console.log(chalk.yellow(`[SARA] reconectando (${codigo ?? '-'})`));
             setTimeout(() => iniciar().catch(console.error), 3000);
         }
     });
@@ -220,10 +205,10 @@ async function iniciar(): Promise<void> {
 }
 
 process.on('unhandledRejection', (e: any) => {
-    console.log(chalk.red('[SARA] promesa rechazada:'), String(e?.message || e).slice(0, 200));
+    console.log(chalk.red('[SARA]'), String(e?.message || e).slice(0, 200));
 });
 
 iniciar().catch((e) => {
-    console.error(chalk.red('[SARA] no pude iniciar:'), e);
+    console.error(chalk.red('[SARA]'), e);
     process.exit(1);
 });

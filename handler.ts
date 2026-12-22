@@ -13,6 +13,8 @@ export interface Comando {
     category?: string;
     group?: boolean;
     owner?: boolean;
+    admin?: boolean;
+    botAdmin?: boolean;
     run: (ctx: Contexto) => Promise<any> | any;
 }
 
@@ -104,11 +106,17 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
         const [nombreRaw, ...args] = cuerpo.split(/\s+/);
         const nombre = String(nombreRaw || '').toLowerCase();
         const cmd = comandos.get(nombre);
-        if (!cmd) return null;
+        if (!cmd) {
+            if (!nombre) return null;
+            await sock.sendMessage(chat, { react: { text: '🥺', key: msg.key } }).catch(() => null);
+            await sock.sendMessage(chat, {
+                text: `₍ᐢ..ᐢ₎ El comando *${nombre}* no existe, para ver los comandos usa:\n> *${usado}menu*`
+            }, { quoted: msg }).catch(() => null);
+            return null;
+        }
 
         if (cmd.group && !chat.endsWith('@g.us')) {
-            await sock.sendMessage(chat, { text: '「✦」 Este comando solo funciona en grupos.' }, { quoted: msg });
-            return usado + nombre;
+            return msg.reply ? msg.reply('ׅ ׄ ✿ Este comando solo se puede usar en grupos.') : sock.sendMessage(chat, { text: 'ׅ ׄ ✿ Este comando solo se puede usar en grupos.' }, { quoted: msg });
         }
 
         const sender = msg?.key?.participant || chat;
@@ -117,7 +125,7 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
         const isOwner = (config.owner || []).some((n) => digitos(n) === numero) || esOwnerExtra(numero);
 
         if ((cmd as any).owner && !isOwner) {
-            await sock.sendMessage(chat, { text: '「✦」 Solo el owner puede usar este comando.' }, { quoted: msg });
+            await sock.sendMessage(chat, { text: 'ׅ ׄ ✿ Este comando solo puede ser utilizado por el dueño del bot.' }, { quoted: msg });
             return usado + nombre;
         }
 
@@ -139,6 +147,15 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
                 isAdmin = participants.some((p: any) => esAdmin(p) && mismo(p.id) === mio);
                 botAdmin = participants.some((p: any) => esAdmin(p) && mismo(p.id) === mioBot);
             } catch {}
+        }
+
+        if ((cmd as any).admin && !isAdmin && !isOwner) {
+            await sock.sendMessage(chat, { text: 'ׅ ׄ ✿ Necesitas ser administrador del grupo para usar este comando.' }, { quoted: msg });
+            return usado + nombre;
+        }
+        if ((cmd as any).botAdmin && !botAdmin) {
+            await sock.sendMessage(chat, { text: 'ׅ ׄ ✿ El bot necesita ser administrador del grupo para ejecutar este comando.' }, { quoted: msg });
+            return usado + nombre;
         }
 
         const ctx: Contexto = {

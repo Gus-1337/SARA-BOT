@@ -1,0 +1,27 @@
+{
+  "name": "sara-bot",
+  "version": "1.0.0",
+  "description": "SARA-BOT — bot de WhatsApp simple y fácil de usar",
+  "type": "module",
+  "main": "index.ts",
+  "author": "Gus",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning index.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --watch index.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@whiskeysockets/baileys": "github:Andresv27728/baileys-beta",
+    "chalk": "^5.4.1",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}

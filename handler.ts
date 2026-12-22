@@ -26,6 +26,9 @@ export interface Contexto {
     usedPrefix: string;
     isGroup: boolean;
     isOwner: boolean;
+    isAdmin: boolean;
+    botAdmin: boolean;
+    participants: any[];
     pushName: string;
     comando: string;
     reply: (texto: string) => Promise<any>;
@@ -118,6 +121,26 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
             return usado + nombre;
         }
 
+        let isAdmin = false;
+        let botAdmin = false;
+        let participants: any[] = [];
+        if (chat.endsWith('@g.us')) {
+            try {
+                const meta = await sock.groupMetadata(chat);
+                participants = meta?.participants || [];
+                const yo = String(sock?.user?.id || '').split(':')[0];
+                const mismo = (a: any) => {
+                    const x = String(a?.id || a || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+                    return x;
+                };
+                const mio = mismo(sender);
+                const mioBot = mismo(yo);
+                const esAdmin = (p: any) => p?.admin === 'admin' || p?.admin === 'superadmin';
+                isAdmin = participants.some((p: any) => esAdmin(p) && mismo(p.id) === mio);
+                botAdmin = participants.some((p: any) => esAdmin(p) && mismo(p.id) === mioBot);
+            } catch {}
+        }
+
         const ctx: Contexto = {
             sock,
             msg,
@@ -128,6 +151,9 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
             usedPrefix: usado,
             isGroup: chat.endsWith('@g.us'),
             isOwner,
+            isAdmin,
+            botAdmin,
+            participants,
             pushName: String(msg?.pushName || 'Usuario'),
             comando: nombre,
             reply: (t: string) => sock.sendMessage(chat, { text: t }, { quoted: msg })

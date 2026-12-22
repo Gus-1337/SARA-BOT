@@ -14,8 +14,32 @@ npm install
 npm start
 ```
 
-La primera vez muestra un **QR** en la terminal: escanealo desde
-WhatsApp → Dispositivos vinculados. La sesión se guarda en `sesion/`.
+La primera vez muestra un **menú para elegir cómo vincular**:
+
+```
+╭⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ 》
+┊  METODO DE VINCULACION
+┊ ⇢ Opcion 1: Codigo QR.
+┊ ⇢ Opcion 2: Codigo de 8 digitos.
+╰⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ 》
+---> 
+```
+
+- **Opción 1** → muestra el QR en la terminal: escanealo desde
+  WhatsApp → Dispositivos vinculados → Vincular un dispositivo.
+- **Opción 2** → pedís el número (ej. `+51999000000`) y te da un
+  **código de 8 dígitos** para escribir en WhatsApp → Dispositivos
+  vinculados → "Vincular con el número de teléfono".
+
+También podés arrancar directo con un método:
+
+```bash
+npm start -- --qr      # QR directo
+npm start -- --code    # código de 8 dígitos directo
+SARA_NUMERO=51999000000 npm start   # código sin preguntar el número
+```
+
+La sesión se guarda en `sesion/` (no se sube a git).
 
 ## Configurar
 

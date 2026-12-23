@@ -2,7 +2,9 @@ export const BASE = 'https://yt.apime.cyou';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
-export const yt = async (ruta: string, params: Record<string, any> = {}, ms = 25000): Promise<any> => {
+const esperar = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+
+export const yt = async (ruta: string, params: Record<string, any> = {}, ms = 25000, reintento = true): Promise<any> => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
         if (v !== undefined && v !== null && String(v) !== '') qs.set(k, String(v));
@@ -14,12 +16,16 @@ export const yt = async (ruta: string, params: Record<string, any> = {}, ms = 25
     });
     const txt = await res.text();
     if (res.status === 429) {
-        let espera = '';
+        let seg = 0;
         try {
             const j = JSON.parse(txt);
-            if (j?.retryAfterSeconds) espera = ` (${j.retryAfterSeconds}s)`;
+            seg = Number(j?.retryAfterSeconds) || 0;
         } catch {}
-        throw new Error('la api está ocupada, espera un momento' + espera);
+        if (reintento && seg > 0 && seg <= 15) {
+            await esperar(seg);
+            return yt(ruta, params, ms, false);
+        }
+        throw new Error('la api está ocupada, espera un momento' + (seg ? ` (${seg}s)` : ''));
     }
     let d: any;
     try {
@@ -78,10 +84,21 @@ export const linkDeVideo = (d: any): string | null => d?.download?.url || null;
 export const streamUrl = (id: string, tipo: 'audio' | 'video', calidad: string, engine = 'v1') =>
     `${BASE}/api/download/stream?id=${encodeURIComponent(id)}&type=${tipo}&quality=${encodeURIComponent(calidad)}&engine=${engine}`;
 
-export const bajarStream = async (id: string, tipo: 'audio' | 'video', calidad: string, tope: number, ms = 300000): Promise<Buffer> => {
-    const intentos: string[] = [streamUrl(id, tipo, calidad, 'v1')];
-    const res = await fetch(intentos[0], { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(ms) });
+export const bajarStream = async (id: string, tipo: 'audio' | 'video', calidad: string, tope: number, ms = 300000, reintento = true): Promise<Buffer> => {
+    const url = streamUrl(id, tipo, calidad, 'v1');
+    let res: Response;
+    try {
+        res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(ms) });
+    } catch (e: any) {
+        if (!reintento) throw e;
+        await esperar(3);
+        return bajarStream(id, tipo, calidad, tope, ms, false);
+    }
     if (!res.ok) {
+        if (reintento && (res.status >= 500 || res.status === 429)) {
+            await esperar(3);
+            return bajarStream(id, tipo, calidad, tope, ms, false);
+        }
         throw new Error('la descarga falló (' + res.status + ')');
     }
     const tipoMime = String(res.headers.get('content-type') || '');

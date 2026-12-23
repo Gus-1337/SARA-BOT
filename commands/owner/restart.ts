@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 export const RESTART_CODE = 42;
 
@@ -29,6 +29,17 @@ const relanzar = () => {
     setTimeout(() => process.exit(0), 800);
 };
 
+const actualizarCodigo = (): { hubo: boolean } => {
+    try {
+        const r = spawnSync(process.execPath, ['scripts/actualizar.mjs'], { cwd: process.cwd(), encoding: 'utf8', timeout: 240000 });
+        const salida = String(r.stdout || '');
+        if (r.stdout) process.stdout.write(r.stdout);
+        return { hubo: /ACTUALIZADO=1/.test(salida) };
+    } catch {
+        return { hubo: false };
+    }
+};
+
 export const avisarReinicio = async (sock: any) => {
     try {
         if (!fs.existsSync(ARCHIVO)) return;
@@ -53,15 +64,18 @@ export default {
         await reply(cabecera('REINICIANDO'));
 
         if (SUPERVISADO) {
-            setTimeout(() => process.exit(RESTART_CODE), 1500);
+            setTimeout(() => { actualizarCodigo(); process.exit(RESTART_CODE); }, 1500);
             return;
         }
 
         setTimeout(async () => {
-            try {
-                const { reiniciarEnCaliente } = await import('../../index.ts');
-                if (await reiniciarEnCaliente()) return;
-            } catch {}
+            const { hubo } = actualizarCodigo();
+            if (!hubo) {
+                try {
+                    const { reiniciarEnCaliente } = await import('../../index.ts');
+                    if (await reiniciarEnCaliente()) return;
+                } catch {}
+            }
             relanzar();
         }, 1500);
     }

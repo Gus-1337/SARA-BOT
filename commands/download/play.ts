@@ -1,5 +1,5 @@
 import { yt, idDe, abre, durBonita, bajarMedia, bajarStream, caja } from '../../lib/ytapi.ts';
-import { audioGusApi } from '../../lib/gusapi.ts';
+import { audioGura } from '../../lib/gura.ts';
 import { asegurarFfmpeg, correrPipe } from '../../lib/ffmpeg.ts';
 
 const aMp3 = async (buf: Buffer): Promise<Buffer | null> => {
@@ -33,9 +33,13 @@ const buscar = async (consulta: string): Promise<{ id: string; video: any }> => 
     return { id: r.videoId, video: r };
 };
 
-const conseguir = async (id: string, consulta: string) => {
-    const gus = await audioGusApi(consulta);
-    if (gus) return { buf: gus, mimetype: 'audio/mpeg', ext: '.mp3', det: null as any, fuente: 'gus-api', calidad: 'mp3' };
+const conseguir = async (id: string) => {
+    try {
+        const g = await audioGura(`https://youtu.be/${id}`);
+        return { buf: g.buf, mimetype: g.mimetype, ext: g.ext, det: { title: g.titulo, author: g.canal, lengthSeconds: 0 } as any, fuente: 'gura', calidad: 'audio' };
+    } catch (e: any) {
+        console.log('[SARA] play: gura falló, pruebo yt.apime:', String(e?.message || e).slice(0, 120));
+    }
 
     const [meta, buf] = await Promise.all([
         yt('/api/download/v2', { id, type: 'audio', quality: 128 }, 40000).catch(() => ({} as any)),
@@ -93,7 +97,7 @@ export default {
             const directo = idDe(consulta);
             const res = directo ? { id: directo, video: null } : await buscar(consulta);
             const id = res.id;
-            const audio = await conseguir(id, directo ? consulta : (res.video?.title || consulta));
+            const audio = await conseguir(id);
 
             if (process.env.SARA_TEST === '1') {
                 return responder({ text: caja('PLAY · OK', [

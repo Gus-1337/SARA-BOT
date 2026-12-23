@@ -1,4 +1,5 @@
 import { yt, idDe, bajarStream, caja } from '../../lib/ytapi.ts';
+import { videoGura } from '../../lib/gura.ts';
 
 const TOPE = 180 * 1024 * 1024;
 
@@ -10,11 +11,17 @@ const buscar = async (consulta: string): Promise<string> => {
 };
 
 const conseguir = async (id: string, calidad: string) => {
+    try {
+        const g = await videoGura(`https://youtu.be/${id}`, calidad);
+        return { buf: g.buf, det: { title: g.titulo, format: { quality: g.calidad } } as any, fuente: 'gura' };
+    } catch (e: any) {
+        console.log('[SARA] play2: gura falló, pruebo yt.apime:', String(e?.message || e).slice(0, 120));
+    }
     const [meta, buf] = await Promise.all([
         yt('/api/download/v2', { id, type: 'video', quality: calidad }, 45000).catch(() => ({} as any)),
         bajarStream(id, 'video', calidad, TOPE, 300000)
     ]);
-    return { buf, det: meta };
+    return { buf, det: meta, fuente: 'yt.apime.cyou' };
 };
 
 export default {
@@ -37,7 +44,7 @@ export default {
 
         try {
             const id = idDe(consulta) || (await buscar(consulta));
-            const { buf, det } = await conseguir(id, calidad);
+            const { buf, det, fuente } = await conseguir(id, calidad);
 
             if (process.env.SARA_TEST === '1') {
                 return responder({ text: caja('VIDEO · OK', [
@@ -53,7 +60,7 @@ export default {
                 caption: caja('VIDEO', [
                     String(det?.title || 'video').toUpperCase(),
                     `${det?.format?.quality || calidad + 'p'} · ${(buf.length / 1048576).toFixed(1)} MB`,
-                    `vía yt.apime.cyou`
+                    `vía ${fuente}`
                 ])
             });
         } catch (e: any) {

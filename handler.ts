@@ -126,7 +126,8 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
         const numeros = resueltos.numeros;
         const numero = numeros[0] || digitos(sender);
         const duenos = (config.owner || []).map((n) => digitos(n)).filter(Boolean);
-        const isOwner = numeros.some((n) => duenos.includes(n) || esOwnerExtra(n));
+        const esDueno = (x: string) => duenos.includes(digitos(x));
+        const isOwner = esDueno(sender) || numeros.some((n) => esDueno(n) || esOwnerExtra(n));
 
         if ((cmd as any).owner && !isOwner) {
             await sock.sendMessage(chat, { text: 'ׅ ׄ ✿ Este comando solo puede ser utilizado por el dueño del bot.' }, { quoted: msg });

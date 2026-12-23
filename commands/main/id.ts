@@ -5,10 +5,19 @@ export default {
     run: async ({ sock, msg, chat, sender, pushName, isOwner }: any) => {
         const { resolverNumeros } = await import('../../lib/lid.ts');
         const { numeros } = await resolverNumeros(sock, msg, chat);
+        const { config } = await import('../../config.ts');
         const jid = String(sender || '');
         const esLid = /@lid$/i.test(jid);
-        const lid = esLid ? jid.split('@')[0].split(':')[0].replace(/\D/g, '') : '';
-        const numero = numeros[0] || (esLid ? '' : jid.split('@')[0].split(':')[0].replace(/\D/g, ''));
+        const digitos = (x: string) => String(x || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+        const lid = esLid ? digitos(jid) : '';
+        let numero = numeros[0] || (esLid ? '' : digitos(jid));
+        if (!numero && esLid) {
+            const dueLid = (config.owner || []).map(digitos).includes(lid);
+            if (dueLid) {
+                const pn = (config.owner || []).map(digitos).find((n) => n.length <= 13 && n !== lid);
+                if (pn) numero = pn;
+            }
+        }
         const lineas = [
             '✰ INFORMACIÓN DE USUARIO',
             `> 👤 Nombre: ${pushName}`,

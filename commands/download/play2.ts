@@ -15,7 +15,8 @@ const conseguir = async (id: string, calidad: string) => {
         const url = `${GURA}/download/ytmp4?${new URLSearchParams({ url: `https://youtu.be/${id}`, quality: `${calidad}p` })}`;
         const res0 = await fetch(url, { signal: AbortSignal.timeout(45000) });
         if (!res0.ok) throw new Error('gura HTTP ' + res0.status);
-        const r: any = (await res0.json())?.result || {};
+        const data: any = await res0.json();
+        const r: any = data?.result || {};
         const link = r.url || r.formats?.[0]?.url;
         if (!link) throw new Error('gura no dio video');
         const res = await fetch(link, { signal: AbortSignal.timeout(300000) });

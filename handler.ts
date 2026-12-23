@@ -181,7 +181,16 @@ export async function handler(sock: any, msg: any): Promise<string | null> {
             reply: (t: string) => sock.sendMessage(chat, { text: t }, { quoted: msg })
         };
 
-        await cmd.run(ctx);
+        const conReaccion = (cmd as any).category === 'download' && !(cmd as any).reaccion;
+        const reaccionar = (emoji: string) => sock.sendMessage(chat, { react: { text: emoji, key: msg.key } }).catch(() => null);
+        if (conReaccion) await reaccionar('⏳');
+        try {
+            await cmd.run(ctx);
+            if (conReaccion) await reaccionar('✅');
+        } catch (err) {
+            if (conReaccion) await reaccionar('❌');
+            throw err;
+        }
         return usado + nombre;
     } catch (e: any) {
         console.log('[SARA] error en handler:', String(e?.message || e).slice(0, 200));

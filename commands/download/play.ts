@@ -1,4 +1,16 @@
 import { yt, idDe, abre, durBonita, bajarMedia, bajarStream, caja } from '../../lib/ytapi.ts';
+import { audioGusApi } from '../../lib/gusapi.ts';
+import { asegurarFfmpeg, correrPipe } from '../../lib/ffmpeg.ts';
+
+const aMp3 = async (buf: Buffer): Promise<Buffer | null> => {
+    try {
+        if (!(await asegurarFfmpeg())) return null;
+        const r = await correrPipe(['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', 'pipe:1'], buf, 120000);
+        return r.salida.length > 20000 ? r.salida : null;
+    } catch {
+        return null;
+    }
+};
 
 const aSegundos = (v: any): number => {
     if (typeof v === 'number') return v;
@@ -21,21 +33,26 @@ const buscar = async (consulta: string): Promise<{ id: string; video: any }> => 
     return { id: r.videoId, video: r };
 };
 
-const conseguir = async (id: string) => {
+const conseguir = async (id: string, consulta: string) => {
+    const gus = await audioGusApi(consulta);
+    if (gus) return { buf: gus, mimetype: 'audio/mpeg', ext: '.mp3', det: null as any, fuente: 'gus-api', calidad: 'mp3' };
+
     const [meta, buf] = await Promise.all([
         yt('/api/download/v2', { id, type: 'audio', quality: 128 }, 40000).catch(() => ({} as any)),
         bajarStream(id, 'audio', '128', 48 * 1024 * 1024, 180000)
     ]);
-    const esWebm = /audio\/webm|opus/i.test(String(meta?.format?.mimeType || '')) || buf.subarray(0, 4).toString('hex') === '1a45dfa3';
-    const ext = esWebm ? '.webm' : '.m4a';
+    const mp3 = await aMp3(buf);
     return {
-        buf,
-        ext,
+        buf: mp3 || buf,
+        mimetype: mp3 ? 'audio/mpeg' : 'audio/webm',
+        ext: mp3 ? '.mp3' : '.webm',
         det: { title: meta?.title, author: meta?.author, lengthSeconds: meta?.durationSeconds },
         fuente: 'yt.apime.cyou',
         calidad: meta?.format?.bitrateKbps ? meta.format.bitrateKbps + ' kbps' : 'audio'
     };
 };
+
+const reaccion = (sock: any, msg: any, emoji: string) => sock.sendMessage(msg.key.remoteJid, { react: { text: emoji, key: msg.key } }).catch(() => null);
 
 const fichaDatos = async (id: string) => {
     try {
@@ -58,6 +75,7 @@ export default {
     command: ['play', 'playaudio', 'musica'],
     description: 'Busca en YouTube y manda el audio',
     category: 'download',
+    reaccion: true,
     run: async ({ sock, msg, chat, args, usedPrefix }: any) => {
         const p = usedPrefix || '.';
         const responder = (payload: any) => sock.sendMessage(chat, payload, { quoted: msg });
@@ -70,11 +88,12 @@ export default {
             ]) });
         }
 
+        await reaccion(sock, msg, '⏳');
         try {
             const directo = idDe(consulta);
             const res = directo ? { id: directo, video: null } : await buscar(consulta);
             const id = res.id;
-            const audio = await conseguir(id);
+            const audio = await conseguir(id, directo ? consulta : (res.video?.title || consulta));
 
             if (process.env.SARA_TEST === '1') {
                 return responder({ text: caja('PLAY · OK', [
@@ -108,16 +127,23 @@ export default {
                 foto = await bajarMedia(mini, 8 * 1024 * 1024, 12000);
             } catch { foto = null; }
 
-            if (foto) await responder({ image: foto, caption: texto });
-            else await responder({ text: texto });
+            try {
+                if (foto) await responder({ image: foto, caption: texto });
+                else await responder({ text: texto });
+            } catch {
+                await responder({ text: texto }).catch(() => null);
+            }
 
-            return responder({
+            await responder({
                 audio: audio.buf,
-                mimetype: audio.ext === '.webm' ? 'audio/webm' : 'audio/mp4',
+                mimetype: audio.mimetype,
                 fileName: String(datos.titulo).replace(/[\\/:*?"<>|]/g, '').slice(0, 70) + audio.ext,
                 ptt: false
             });
+            await reaccion(sock, msg, '✅');
+            return;
         } catch (e: any) {
+            await reaccion(sock, msg, '❌');
             return responder({ text: caja('NO PUDE', [`› ${e?.message || 'algo salió mal'}`]) });
         }
     }

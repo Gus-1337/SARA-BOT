@@ -1,3 +1,4 @@
+import { generateWAMessageFromContent, jidNormalizedUser } from '@whiskeysockets/baileys';
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
 import { resolverNumeros } from '../../lib/lid.ts';
@@ -131,29 +132,19 @@ ${bloqueBot(p, total)}
 ${bloqueUsuario(pushName, numero, isOwner)}
 
 ⌯ categorías
-${['all', ...orden].map((c) => `• ${c}`).join('\n')}
+${['all', ...orden].map((c) => `• ${c}`).join('\n')}`;
 
-${pie}`;
-
-        const secciones = [
-            {
-                title: 'Categorías',
-                rows: [
-                    { title: 'Lista completa', description: `Ver los ${total} comandos`, id: `${p}menu all` },
-                    ...orden.slice(0, 7).map((c) => ({ title: `${infoDe(c).icono}  ${infoDe(c).nombre}`, description: `${cats.get(c)!.length} comandos`, id: `${p}menu ${c}` }))
-                ]
-            },
-            {
-                title: 'Información',
-                rows: [
-                    { title: '◈  Ping', description: 'Velocidad del bot', id: `${p}ping` },
-                    { title: '♛  Owner', description: 'Contacto del creador', id: `${p}owner` }
-                ]
-            }
+        const filas = [
+            { title: 'Lista de comandos', description: `${total} comandos`, rowId: `${p}menu all` },
+            { title: 'Información del bot', description: 'Ping y estado', rowId: `${p}ping` },
+            { title: 'Administración', description: 'Comandos de grupo', rowId: `${p}menu admin` }
         ];
-        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Menu', sections: secciones }) }];
-        const clasicos = [{ text: 'Menu', sections: secciones }];
-        return enviarMenu(sock, chat, msg, undefined, txt, botones, clasicos, sender);
+        try {
+            return await enviarListaMenu(sock, chat, msg, txt, filas, pie);
+        } catch (e: any) {
+            console.log('[SARA] menu: lista falló, mando texto:', String(e?.message || e).slice(0, 160));
+            return enviarMenu(sock, chat, msg, undefined, `${txt}\n\n${pie}`, [], [], sender);
+        }
     }
 };
 
@@ -177,4 +168,21 @@ async function enviarMenu(sock: any, chat: string, msg: any, categoria: string |
         }
     }
     throw ultimo;
+}
+
+async function enviarListaMenu(sock: any, chat: string, msg: any, cuerpo: string, filas: any[], pie: string) {
+    const userJid = jidNormalizedUser(String(sock?.user?.id || ''));
+    const contenido = {
+        listMessage: {
+            title: config.botName,
+            description: cuerpo,
+            buttonText: 'Menu',
+            footerText: pie,
+            listType: 1,
+            sections: [{ title: '', rows: filas }]
+        }
+    };
+    const full: any = generateWAMessageFromContent(chat, contenido, { userJid, quoted: msg });
+    await sock.relayMessage(chat, full.message, { messageId: full.key.id });
+    return full;
 }

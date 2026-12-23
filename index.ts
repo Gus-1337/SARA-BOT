@@ -14,6 +14,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { guardarLids } from './lib/lid.ts';
+import { reforzarEnvios } from './lib/imagen.ts';
 import { handler, cargarComandos } from './handler.ts';
 import { banner, log, caja, logMensaje } from './lib/consola.ts';
 import { ajustesDe } from './lib/grupos.ts';
@@ -192,6 +193,7 @@ async function abrirSocket(): Promise<void> {
     });
 
     socketActivo = sock;
+    reforzarEnvios(sock);
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('creds.update', () => {

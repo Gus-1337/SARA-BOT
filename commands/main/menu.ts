@@ -1,4 +1,3 @@
-import { generateWAMessageFromContent, jidNormalizedUser } from '@whiskeysockets/baileys';
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
 import { resolverNumeros } from '../../lib/lid.ts';
@@ -135,16 +134,14 @@ ${bloqueUsuario(pushName, numero, isOwner)}
 ${['all', ...orden].map((c) => `• ${c}`).join('\n')}`;
 
         const filas = [
-            { title: 'Lista de comandos', description: `${total} comandos`, rowId: `${p}menu all` },
-            { title: 'Información del bot', description: 'Ping y estado', rowId: `${p}ping` },
-            { title: 'Administración', description: 'Comandos de grupo', rowId: `${p}menu admin` }
+            { title: 'Lista de comandos', description: `${total} comandos`, id: `${p}menu all` },
+            { title: 'Información del bot', description: 'Ping y estado', id: `${p}ping` },
+            { title: 'Administración', description: 'Comandos de grupo', id: `${p}menu admin` }
         ];
-        try {
-            return await enviarListaMenu(sock, chat, msg, txt, filas, pie);
-        } catch (e: any) {
-            console.log('[SARA] menu: lista falló, mando texto:', String(e?.message || e).slice(0, 160));
-            return enviarMenu(sock, chat, msg, undefined, `${txt}\n\n${pie}`, [], [], sender);
-        }
+        const secciones = [{ title: 'Menú', rows: filas }];
+        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Menu', sections: secciones }) }];
+        const clasicos = [{ text: 'Menu', sections: secciones }];
+        return enviarMenu(sock, chat, msg, undefined, txt, botones, clasicos, sender);
     }
 };
 
@@ -170,19 +167,3 @@ async function enviarMenu(sock: any, chat: string, msg: any, categoria: string |
     throw ultimo;
 }
 
-async function enviarListaMenu(sock: any, chat: string, msg: any, cuerpo: string, filas: any[], pie: string) {
-    const userJid = jidNormalizedUser(String(sock?.user?.id || ''));
-    const contenido = {
-        listMessage: {
-            title: config.botName,
-            description: cuerpo,
-            buttonText: 'Menu',
-            footerText: pie,
-            listType: 1,
-            sections: [{ title: '', rows: filas }]
-        }
-    };
-    const full: any = generateWAMessageFromContent(chat, contenido, { userJid, quoted: msg });
-    await sock.relayMessage(chat, full.message, { messageId: full.key.id });
-    return full;
-}

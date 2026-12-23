@@ -1,6 +1,7 @@
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
 import { resolverNumeros } from '../../lib/lid.ts';
+import { guardarEncuesta } from '../../lib/encuesta.ts';
 
 const IMAGEN_MENU = 'https://d0mwa043ankuvadx.public.blob.vercel-storage.com/nyx/XybE27Y.jpg';
 const IMAGENES_CATEGORIA: Record<string, string> = {};
@@ -122,10 +123,6 @@ export default {
             return enviarMenu(sock, chat, msg, 'main', txt, [], [], sender);
         }
 
-        const rows = [
-            { title: '✦  Menú completo', description: `Ver los ${total} comandos`, id: `${p}menu all` },
-            ...orden.map((c) => ({ title: `${infoDe(c).icono}  ${infoDe(c).nombre}`, description: `${cats.get(c)!.length} comandos`, id: `${p}menu ${c}` }))
-        ];
 
         const txt =
 `hola *${pushName}* 👋
@@ -139,9 +136,9 @@ ${['all', ...orden].map((c) => `- ${c}`).join('\n')}
 
 ${pie}`;
 
-        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Categorías', sections: [{ title: config.botName, highlight_label: config.botName, rows }] }) }];
-        const clasicos = [{ text: 'Categorías', sections: [{ title: config.botName, rows }] }];
-        return enviarMenu(sock, chat, msg, undefined, txt, botones, clasicos, sender);
+        const r = await enviarMenu(sock, chat, msg, undefined, txt, [], [], sender);
+        await enviarEncuesta(sock, chat, msg, p, orden, pushName);
+        return r;
     }
 };
 
@@ -165,4 +162,13 @@ async function enviarMenu(sock: any, chat: string, msg: any, categoria: string |
         }
     }
     throw ultimo;
+}
+
+async function enviarEncuesta(sock: any, chat: string, msg: any, p: string, orden: string[], pushName: string) {
+    const opciones: Record<string, string> = { 'Menú completo': `${p}menu all` };
+    for (const c of orden) opciones[infoDe(c).nombre] = `${p}menu ${c}`;
+    const valores = Object.keys(opciones).slice(0, 12);
+    const enviada = await sock.sendMessage(chat, { poll: { name: 'Elige una categoría', values: valores, selectableCount: 1 } }, { quoted: msg });
+    const mapa = Object.fromEntries(valores.map((v) => [v, opciones[v]]));
+    guardarEncuesta(enviada?.key?.id, chat, enviada?.message, mapa, pushName);
 }

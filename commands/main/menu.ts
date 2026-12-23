@@ -1,5 +1,6 @@
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
+import { resolverNumeros } from '../../lib/lid.ts';
 
 const IMAGEN_MENU = 'https://d0mwa043ankuvadx.public.blob.vercel-storage.com/nyx/XybE27Y.jpg';
 const IMAGENES_CATEGORIA: Record<string, string> = {};
@@ -71,25 +72,38 @@ const horaLima = () => new Date().toLocaleTimeString('es-PE', { hour: '2-digit',
 
 const titulo = (t: string) => `✦ ─── ${t} ─── ✦`;
 
+const bloqueBot = (p: string, total: number) => `⌯ info del bot:
+- nombre : *${config.botName}*
+- creador : *${config.devName}*
+- prefijo : \`${p}\`
+- comandos : *${total}*
+- hora : *${horaLima()}*`;
+
+const bloqueUsuario = (nombre: string, numero: string, dueno: boolean) => `⌯ info del usuario:
+- nombre : *${nombre}*
+- número : *${numero}*
+- estado : *${dueno ? 'dueño' : 'usuario'}*`;
+
+const numeroDe = (sender: string) => String(sender || '').split('@')[0].split(':')[0];
+
+
 export default {
     command: ['menu', 'help', 'ayuda'],
     description: 'Lista de comandos por categoría',
     category: 'main',
-    run: async ({ sock, msg, chat, args, usedPrefix, pushName, sender }: any) => {
+    run: async ({ sock, msg, chat, args, usedPrefix, pushName, sender, isOwner }: any) => {
         const p = usedPrefix || config.prefix;
+        const { numeros } = await resolverNumeros(sock, msg, chat).catch(() => ({ numeros: [] as string[] }));
+        const numero = numeros.find((n) => n.length <= 13) || numeroDe(sender);
         const { cats, orden, total } = juntar();
         const carg = String(args[0] || '').toLowerCase();
         const pie = `✦ ${config.footer} · by ${config.devName}`;
 
         if (carg && cats.has(carg)) {
             const cmds = cats.get(carg)!;
-            const info = infoDe(carg);
-            let txt = `${titulo(info.icono + ' ' + info.nombre.toUpperCase())}\n\n`;
-            txt += `  ${cmds.length} comandos\n\n`;
-            for (const x of cmds) {
-                txt += `  ▸ ${p}${x.cmd}\n`;
-                txt += `     ${corta(x.desc)}\n`;
-            }
+                        let txt = `${bloqueUsuario(pushName, numero, isOwner)}\n\n`;
+            txt += `⌯ menu ${carg}\n`;
+            for (const x of cmds) txt += `▢ ${p}${x.cmd}\n`;
             txt += `\n${pie}`;
 
             const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Menú', id: `${p}menu` }) }];
@@ -98,15 +112,13 @@ export default {
         }
 
         if (carg === 'all') {
-            let txt = `${titulo('MENÚ COMPLETO')}\n\n`;
-            txt += `  comandos  ${total}\n`;
-            txt += `  prefijo   ${p}\n`;
+            let txt = `hola *${pushName}* 👋\n\n${bloqueBot(p, total)}\n\n${bloqueUsuario(pushName, numero, isOwner)}\n\n`;
             for (const cat of orden) {
-                const info = infoDe(cat);
-                txt += `\n◈ ${info.icono} ${info.nombre.toUpperCase()}\n`;
-                for (const x of cats.get(cat)!) txt += `  ▸ ${p}${x.cmd}\n`;
+                txt += `⌯ menu ${cat}\n`;
+                for (const x of cats.get(cat)!) txt += `▢ ${p}${x.cmd}\n`;
+                txt += '\n';
             }
-            txt += `\n${pie}`;
+            txt += pie;
             return enviarMenu(sock, chat, msg, 'main', txt, [], [], sender);
         }
 
@@ -116,16 +128,14 @@ export default {
         ];
 
         const txt =
-`${titulo(config.botName)}
+`hola *${pushName}* 👋
 
-  Hola, *${pushName}* 👋
+${bloqueBot(p, total)}
 
-  ▸ creador   ${config.devName}
-  ▸ hora      ${horaLima()}
-  ▸ comandos  ${total}
-  ▸ prefijo   ${p}
+${bloqueUsuario(pushName, numero, isOwner)}
 
-  Elige una categoría abajo 👇
+⌯ categorías
+${['all', ...orden].map((c) => `- ${c}`).join('\n')}
 
 ${pie}`;
 

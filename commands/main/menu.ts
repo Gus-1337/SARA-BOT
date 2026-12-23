@@ -1,5 +1,6 @@
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
+import { bajarImagen } from '../../lib/imagen.ts';
 
 const ORDEN = ['main', 'info', 'download', 'tools', 'ia', 'stickers', 'admin', 'economy', 'fun', 'game', 'anime', 'owner', 'otros'];
 
@@ -72,18 +73,19 @@ export default {
 
             const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Volver al menú', id: `${p}menu` }) }];
             const clasicos = [{ text: '◂ Volver al menú', id: `${p}menu` }];
-            const imagen = config.banners?.[carg] || config.banner;
-            const enviar = (conImagen: boolean) => sock.sendMessage(chat, {
-                ...(conImagen && imagen ? { image: { url: imagen }, caption: txt } : { text: txt }),
+            const imagen = await bajarImagen(config.banners?.[carg] || config.banner);
+            const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
+                ...(buf ? { image: buf, caption: txt } : { text: txt }),
                 footer: pie,
                 interactiveButtons: botones,
                 buttons: clasicos
             }, { quoted: msg });
 
             try {
-                return await enviar(true);
-            } catch {
-                return await enviar(false);
+                return await enviar(imagen);
+            } catch (e: any) {
+                console.log('[SARA] menu con imagen falló:', String(e?.message || e).slice(0, 160));
+                return await enviar(null);
             }
         }
 
@@ -103,10 +105,12 @@ export default {
             }
             txt += `  ✦ ${pie} · by ${config.devName}`;
 
-            const imagen = config.banners?.['main'] || config.banner;
+            const imagen = await bajarImagen(config.banners?.['main'] || config.banner);
             try {
-                return await sock.sendMessage(chat, { image: { url: imagen }, caption: txt }, { quoted: msg });
-            } catch {
+                if (!imagen) throw new Error('sin imagen');
+                return await sock.sendMessage(chat, { image: imagen, caption: txt }, { quoted: msg });
+            } catch (e: any) {
+                console.log('[SARA] menu all sin imagen:', String(e?.message || e).slice(0, 160));
                 return await sock.sendMessage(chat, { text: txt }, { quoted: msg });
             }
         }
@@ -136,10 +140,10 @@ export default {
 
         const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, highlight_label: config.botName, rows }] }) }];
         const clasicos = [{ text: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, rows }] }];
-        const imagen = config.banner;
+        const imagen = await bajarImagen(config.banner);
 
-        const enviar = (conImagen: boolean) => sock.sendMessage(chat, {
-            ...(conImagen && imagen ? { image: { url: imagen }, caption: txt } : { text: txt }),
+        const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
+            ...(buf ? { image: buf, caption: txt } : { text: txt }),
             footer: pie,
             mentions: [sender || chat],
             interactiveButtons: botones,
@@ -147,9 +151,10 @@ export default {
         }, { quoted: msg });
 
         try {
-            return await enviar(true);
-        } catch {
-            return await enviar(false);
+            return await enviar(imagen);
+        } catch (e: any) {
+            console.log('[SARA] menu principal falló con imagen:', String(e?.message || e).slice(0, 160));
+            return await enviar(null);
         }
     }
 };

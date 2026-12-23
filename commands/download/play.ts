@@ -1,5 +1,4 @@
 import { yt, idDe, abre, durBonita, bajarMedia, bajarStream, caja } from '../../lib/ytapi.ts';
-import { audioGura } from '../../lib/gura.ts';
 import { asegurarFfmpeg, correrPipe } from '../../lib/ffmpeg.ts';
 
 const aMp3 = async (buf: Buffer): Promise<Buffer | null> => {
@@ -10,6 +9,15 @@ const aMp3 = async (buf: Buffer): Promise<Buffer | null> => {
     } catch {
         return null;
     }
+};
+
+const GURA = 'https://api-gura-test.onrender.com';
+
+const gura = async (ruta: string, params: Record<string, string>): Promise<any> => {
+    const url = `${GURA}${ruta}?${new URLSearchParams(params).toString()}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(45000) });
+    if (!res.ok) throw new Error('gura HTTP ' + res.status);
+    return res.json();
 };
 
 const aSegundos = (v: any): number => {
@@ -35,8 +43,23 @@ const buscar = async (consulta: string): Promise<{ id: string; video: any }> => 
 
 const conseguir = async (id: string) => {
     try {
-        const g = await audioGura(`https://youtu.be/${id}`);
-        return { buf: g.buf, mimetype: g.mimetype, ext: g.ext, det: { title: g.titulo, author: g.canal, lengthSeconds: 0 } as any, fuente: 'gura', calidad: 'audio' };
+        const d = await gura('/download/ytmp3', { url: `https://youtu.be/${id}` });
+        const r = d?.result || {};
+        const link = r.url || r.m4a;
+        if (!link) throw new Error('gura no dio audio');
+        const res = await fetch(link, { signal: AbortSignal.timeout(150000) });
+        if (!res.ok) throw new Error('gura descarga ' + res.status);
+        const crudo = Buffer.from(await res.arrayBuffer());
+        if (crudo.length < 20000) throw new Error('gura mandó un archivo vacío');
+        const mp3 = await aMp3(crudo);
+        return {
+            buf: mp3 || crudo,
+            mimetype: mp3 ? 'audio/mpeg' : 'audio/mp4',
+            ext: mp3 ? '.mp3' : '.m4a',
+            det: { title: r.title, author: r.channel, lengthSeconds: 0 } as any,
+            fuente: 'gura',
+            calidad: mp3 ? '128 kbps' : 'audio'
+        };
     } catch (e: any) {
         console.log('[SARA] play: gura falló, pruebo yt.apime:', String(e?.message || e).slice(0, 120));
     }

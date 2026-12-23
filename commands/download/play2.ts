@@ -1,7 +1,7 @@
 import { yt, idDe, bajarStream, caja } from '../../lib/ytapi.ts';
-import { videoGura } from '../../lib/gura.ts';
 
 const TOPE = 180 * 1024 * 1024;
+const GURA = 'https://api-gura-test.onrender.com';
 
 const buscar = async (consulta: string): Promise<string> => {
     const d = await yt('/api/search/video', { q: consulta, hl: 'es', gl: 'PE' });
@@ -12,8 +12,18 @@ const buscar = async (consulta: string): Promise<string> => {
 
 const conseguir = async (id: string, calidad: string) => {
     try {
-        const g = await videoGura(`https://youtu.be/${id}`, calidad);
-        return { buf: g.buf, det: { title: g.titulo, format: { quality: g.calidad } } as any, fuente: 'gura' };
+        const url = `${GURA}/download/ytmp4?${new URLSearchParams({ url: `https://youtu.be/${id}`, quality: `${calidad}p` })}`;
+        const res0 = await fetch(url, { signal: AbortSignal.timeout(45000) });
+        if (!res0.ok) throw new Error('gura HTTP ' + res0.status);
+        const r: any = (await res0.json())?.result || {};
+        const link = r.url || r.formats?.[0]?.url;
+        if (!link) throw new Error('gura no dio video');
+        const res = await fetch(link, { signal: AbortSignal.timeout(300000) });
+        if (!res.ok) throw new Error('gura descarga ' + res.status);
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length < 20000) throw new Error('gura mandó un archivo vacío');
+        if (buf.length > TOPE) throw new Error('el archivo pasa de 180 MB');
+        return { buf, det: { title: r.title, format: { quality: r.quality || `${calidad}p` } } as any, fuente: 'gura' };
     } catch (e: any) {
         console.log('[SARA] play2: gura falló, pruebo yt.apime:', String(e?.message || e).slice(0, 120));
     }

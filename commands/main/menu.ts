@@ -1,3 +1,4 @@
+import { generateWAMessageFromContent, jidNormalizedUser } from '@whiskeysockets/baileys';
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
 import { resolverNumeros } from '../../lib/lid.ts';
@@ -138,6 +139,11 @@ ${['all', ...orden].map((c) => `• ${c}`).join('\n')}`;
             { title: 'Información del bot', description: 'Ping y estado', id: `${p}ping` },
             { title: 'Administración', description: 'Comandos de grupo', id: `${p}menu admin` }
         ];
+        try {
+            return await enviarListaClasica(sock, chat, txt, pie, filas);
+        } catch (e: any) {
+            console.log('[SARA] menu: lista clásica falló, mando botones:', String(e?.message || e).slice(0, 160));
+        }
         const secciones = [{ title: 'Menú', rows: filas }];
         const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Menu', sections: secciones }) }];
         const clasicos = [{ text: 'Menu', sections: secciones }];
@@ -167,3 +173,20 @@ async function enviarMenu(sock: any, chat: string, msg: any, categoria: string |
     throw ultimo;
 }
 
+async function enviarListaClasica(sock: any, chat: string, cuerpo: string, pie: string, filas: any[]) {
+    const userJid = jidNormalizedUser(String(sock?.user?.id || ''));
+    const contenido = {
+        listMessage: {
+            title: config.botName,
+            description: cuerpo,
+            buttonText: 'Menu',
+            footerText: pie,
+            listType: 1,
+            sections: [{ title: 'Menú', rows: filas }]
+        }
+    };
+    const full: any = generateWAMessageFromContent(chat, contenido, { userJid });
+    await sock.relayMessage(chat, full.message, { messageId: full.key.id });
+    console.log('[SARA] menu: lista clásica enviada', full.key.id);
+    return full;
+}

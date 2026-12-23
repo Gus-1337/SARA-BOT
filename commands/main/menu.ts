@@ -30,22 +30,22 @@ const ORDEN = ['main', 'info', 'download', 'tools', 'ia', 'stickers', 'admin', '
 const INFO_CAT: Record<string, { nombre: string; icono: string }> = {
     main: { nombre: 'Main', icono: '◈' },
     info: { nombre: 'Info', icono: '◇' },
-    download: { nombre: 'Download', icono: '⬇' },
+    download: { nombre: 'Descargas', icono: '⬇' },
     tools: { nombre: 'Tools', icono: '⚙' },
-    ia: { nombre: 'AI', icono: '✷' },
+    ia: { nombre: 'IA', icono: '✷' },
     stickers: { nombre: 'Stickers', icono: '✦' },
     admin: { nombre: 'Admin', icono: '⛨' },
-    economy: { nombre: 'Economy', icono: '◆' },
-    fun: { nombre: 'Fun', icono: '❖' },
-    game: { nombre: 'Games', icono: '▶' },
+    economy: { nombre: 'Economía', icono: '◆' },
+    fun: { nombre: 'Diversión', icono: '❖' },
+    game: { nombre: 'Juegos', icono: '▶' },
     anime: { nombre: 'Anime', icono: '✿' },
     owner: { nombre: 'Owner', icono: '♛' },
-    otros: { nombre: 'Others', icono: '▪' }
+    otros: { nombre: 'Otros', icono: '▪' }
 };
 
 const infoDe = (cat: string) => INFO_CAT[cat] || { nombre: cat.charAt(0).toUpperCase() + cat.slice(1), icono: '▪' };
 
-const linea = (texto: string, ancho = 52) => texto.length > ancho ? texto.slice(0, ancho - 1) + '…' : texto;
+const corta = (texto: string, ancho = 40) => (texto.length > ancho ? texto.slice(0, ancho - 1) + '…' : texto);
 
 const juntar = () => {
     const cats = new Map<string, { cmd: string; desc: string }[]>();
@@ -67,6 +67,10 @@ const juntar = () => {
     return { cats, orden, total };
 };
 
+const horaLima = () => new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' });
+
+const titulo = (t: string) => `✦ ─── ${t} ─── ✦`;
+
 export default {
     command: ['menu', 'help', 'ayuda'],
     description: 'Lista de comandos por categoría',
@@ -75,109 +79,80 @@ export default {
         const p = usedPrefix || config.prefix;
         const { cats, orden, total } = juntar();
         const carg = String(args[0] || '').toLowerCase();
-        const pie = config.footer;
-        const ancho = 27;
+        const pie = `✦ ${config.footer} · by ${config.devName}`;
 
         if (carg && cats.has(carg)) {
             const cmds = cats.get(carg)!;
             const info = infoDe(carg);
-            const titulo = `${info.icono} ${info.nombre.toUpperCase()}`;
-            let txt = `╭─── ── ──────── ── ───╮\n`;
-            txt += `   ${titulo}\n`;
-            txt += `╰─── ── ──────── ── ───╯\n\n`;
-            txt += `  ${cmds.length} comandos · prefijo ${p}\n\n`;
+            let txt = `${titulo(info.icono + ' ' + info.nombre.toUpperCase())}\n\n`;
+            txt += `  ${cmds.length} comandos\n\n`;
             for (const x of cmds) {
-                txt += `  ▸ *${p}${x.cmd}*\n`;
-                txt += `     ${linea(x.desc)}\n`;
+                txt += `  ▸ ${p}${x.cmd}\n`;
+                txt += `     ${corta(x.desc)}\n`;
             }
-            txt += `\n╭─ ─────────────────────\n`;
-            txt += `│  by ${config.devName}\n`;
-            txt += `╰───────────────────────`;
+            txt += `\n${pie}`;
 
-            const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Volver al menú', id: `${p}menu` }) }];
-            const clasicos = [{ text: '◂ Volver al menú', id: `${p}menu` }];
-            const imagen = await imagenDe(carg);
-            const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
-                ...(buf ? { image: buf, caption: txt } : { text: txt }),
-                footer: pie,
-                interactiveButtons: botones,
-                buttons: clasicos
-            }, { quoted: msg });
-
-            try {
-                return await enviar(imagen);
-            } catch (e: any) {
-                console.log('[SARA] menu con imagen falló:', String(e?.message || e).slice(0, 160));
-                return await enviar(null);
-            }
+            const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Menú', id: `${p}menu` }) }];
+            const clasicos = [{ text: '◂ Menú', id: `${p}menu` }];
+            return enviarMenu(sock, chat, msg, carg, txt, botones, clasicos, sender);
         }
 
         if (carg === 'all') {
-            let txt = `╭───── ⋆ ✦ ⋆ ─────╮\n     S A R A - B O T\n     menú completo\n╰───── ⋆ ✦ ⋆ ─────╯\n\n`;
-            txt += `  ▸ creador   ${config.devName}\n`;
-            txt += `  ▸ comandos  ${total}\n`;
-            txt += `  ▸ prefijo   ${p}\n\n`;
+            let txt = `${titulo('MENÚ COMPLETO')}\n\n`;
+            txt += `  comandos  ${total}\n`;
+            txt += `  prefijo   ${p}\n`;
             for (const cat of orden) {
                 const info = infoDe(cat);
-                txt += `╭─ ${info.icono} ${info.nombre.toUpperCase()} ${'─'.repeat(Math.max(3, ancho - info.nombre.length))}\n`;
-                for (const x of cats.get(cat)!) {
-                    txt += `│  ▸ ${p}${x.cmd}\n`;
-                    txt += `│     ${linea(x.desc)}\n`;
-                }
-                txt += `╰───────────────────────────\n\n`;
+                txt += `\n◈ ${info.icono} ${info.nombre.toUpperCase()}\n`;
+                for (const x of cats.get(cat)!) txt += `  ▸ ${p}${x.cmd}\n`;
             }
-            txt += `  ✦ ${pie} · by ${config.devName}`;
-
-            const imagen = await imagenDe('main');
-            try {
-                if (!imagen) throw new Error('sin imagen');
-                return await sock.sendMessage(chat, { image: imagen, caption: txt }, { quoted: msg });
-            } catch (e: any) {
-                console.log('[SARA] menu all sin imagen:', String(e?.message || e).slice(0, 160));
-                return await sock.sendMessage(chat, { text: txt }, { quoted: msg });
-            }
+            txt += `\n${pie}`;
+            return enviarMenu(sock, chat, msg, 'main', txt, [], [], sender);
         }
 
-        const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
         const rows = [
-            { title: '✦  TODO EL MENU', description: `Ver los ${total} comandos`, id: `${p}menu all` },
+            { title: '✦  Menú completo', description: `Ver los ${total} comandos`, id: `${p}menu all` },
             ...orden.map((c) => ({ title: `${infoDe(c).icono}  ${infoDe(c).nombre}`, description: `${cats.get(c)!.length} comandos`, id: `${p}menu ${c}` }))
         ];
 
         const txt =
-`╭───── ⋆ ✦ ⋆ ─────╮
-     S A R A - B O T
-╰───── ⋆ ✦ ⋆ ─────╯
+`${titulo(config.botName)}
 
-  hola, ${pushName}
+  Hola, *${pushName}* 👋
 
   ▸ creador   ${config.devName}
-  ▸ hora      ${hora}
+  ▸ hora      ${horaLima()}
   ▸ comandos  ${total}
   ▸ prefijo   ${p}
 
-╭─ ◈ CATEGORIAS ────────────
-│  ▸ abre la lista de abajo
-╰───────────────────────────
-  ✦ ${pie} · by ${config.devName}`;
+  Elige una categoría abajo 👇
 
-        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, highlight_label: config.botName, rows }] }) }];
-        const clasicos = [{ text: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, rows }] }];
-        const imagen = await imagenDe();
+${pie}`;
 
-        const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
-            ...(buf ? { image: buf, caption: txt } : { text: txt }),
-            footer: pie,
-            mentions: [sender || chat],
-            interactiveButtons: botones,
-            buttons: clasicos
-        }, { quoted: msg });
-
-        try {
-            return await enviar(imagen);
-        } catch (e: any) {
-            console.log('[SARA] menu principal falló con imagen:', String(e?.message || e).slice(0, 160));
-            return await enviar(null);
-        }
+        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Categorías', sections: [{ title: config.botName, highlight_label: config.botName, rows }] }) }];
+        const clasicos = [{ text: 'Categorías', sections: [{ title: config.botName, rows }] }];
+        return enviarMenu(sock, chat, msg, undefined, txt, botones, clasicos, sender);
     }
 };
+
+async function enviarMenu(sock: any, chat: string, msg: any, categoria: string | undefined, txt: string, botones: any[], clasicos: any[], sender: string) {
+    const imagen = await imagenDe(categoria);
+    const base = { footer: config.footer, mentions: [sender || chat] };
+    const intentos: (() => Promise<any>)[] = [];
+
+    if (imagen && botones.length) intentos.push(() => sock.sendMessage(chat, { ...base, image: imagen, caption: txt, interactiveButtons: botones, buttons: clasicos }, { quoted: msg }));
+    if (imagen) intentos.push(() => sock.sendMessage(chat, { ...base, image: imagen, caption: txt }, { quoted: msg }));
+    if (botones.length) intentos.push(() => sock.sendMessage(chat, { ...base, text: txt, interactiveButtons: botones, buttons: clasicos }, { quoted: msg }));
+    intentos.push(() => sock.sendMessage(chat, { text: txt }, { quoted: msg }));
+
+    let ultimo: any = null;
+    for (const intento of intentos) {
+        try {
+            return await intento();
+        } catch (e: any) {
+            ultimo = e;
+            console.log('[SARA] menu: envío falló, pruebo otra forma:', String(e?.message || e).slice(0, 160));
+        }
+    }
+    throw ultimo;
+}

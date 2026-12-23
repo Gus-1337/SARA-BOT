@@ -1,6 +1,29 @@
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
-import { imagenMenu } from '../../lib/imagen.ts';
+
+const IMAGEN_MENU = 'https://d0mwa043ankuvadx.public.blob.vercel-storage.com/nyx/XybE27Y.jpg';
+const IMAGENES_CATEGORIA: Record<string, string> = {};
+
+let cacheImagen: { url: string; buf: Buffer } | null = null;
+
+const imagenDe = async (categoria?: string): Promise<Buffer | null> => {
+    const url = (categoria && IMAGENES_CATEGORIA[categoria]) || IMAGEN_MENU;
+    if (cacheImagen?.url === url) return cacheImagen.buf;
+    try {
+        const r = await fetch(url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) SARA-BOT/1.0' },
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length < 100) throw new Error('imagen vacía');
+        cacheImagen = { url, buf };
+        return buf;
+    } catch (e: any) {
+        console.log('[SARA] menu: no pude bajar la imagen:', String(e?.message || e).slice(0, 120));
+        return null;
+    }
+};
 
 const ORDEN = ['main', 'info', 'download', 'tools', 'ia', 'stickers', 'admin', 'economy', 'fun', 'game', 'anime', 'owner', 'otros'];
 
@@ -73,7 +96,7 @@ export default {
 
             const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Volver al menú', id: `${p}menu` }) }];
             const clasicos = [{ text: '◂ Volver al menú', id: `${p}menu` }];
-            const imagen = imagenMenu(carg);
+            const imagen = await imagenDe(carg);
             const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
                 ...(buf ? { image: buf, caption: txt } : { text: txt }),
                 footer: pie,
@@ -105,7 +128,7 @@ export default {
             }
             txt += `  ✦ ${pie} · by ${config.devName}`;
 
-            const imagen = imagenMenu('main');
+            const imagen = await imagenDe('main');
             try {
                 if (!imagen) throw new Error('sin imagen');
                 return await sock.sendMessage(chat, { image: imagen, caption: txt }, { quoted: msg });
@@ -140,7 +163,7 @@ export default {
 
         const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, highlight_label: config.botName, rows }] }) }];
         const clasicos = [{ text: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, rows }] }];
-        const imagen = imagenMenu();
+        const imagen = await imagenDe();
 
         const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
             ...(buf ? { image: buf, caption: txt } : { text: txt }),

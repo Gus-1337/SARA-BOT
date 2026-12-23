@@ -1,6 +1,6 @@
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
-import { bajarImagen } from '../../lib/imagen.ts';
+import { imagenMenu } from '../../lib/imagen.ts';
 
 const ORDEN = ['main', 'info', 'download', 'tools', 'ia', 'stickers', 'admin', 'economy', 'fun', 'game', 'anime', 'owner', 'otros'];
 
@@ -73,7 +73,7 @@ export default {
 
             const botones = [{ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '◂ Volver al menú', id: `${p}menu` }) }];
             const clasicos = [{ text: '◂ Volver al menú', id: `${p}menu` }];
-            const imagen = await bajarImagen(config.banners?.[carg] || config.banner);
+            const imagen = imagenMenu(carg);
             const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
                 ...(buf ? { image: buf, caption: txt } : { text: txt }),
                 footer: pie,
@@ -105,7 +105,7 @@ export default {
             }
             txt += `  ✦ ${pie} · by ${config.devName}`;
 
-            const imagen = await bajarImagen(config.banners?.['main'] || config.banner);
+            const imagen = imagenMenu('main');
             try {
                 if (!imagen) throw new Error('sin imagen');
                 return await sock.sendMessage(chat, { image: imagen, caption: txt }, { quoted: msg });
@@ -140,7 +140,7 @@ export default {
 
         const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, highlight_label: config.botName, rows }] }) }];
         const clasicos = [{ text: 'Abrir categorías', sections: [{ title: 'Categorías · ' + config.botName, rows }] }];
-        const imagen = await bajarImagen(config.banner);
+        const imagen = imagenMenu();
 
         const enviar = (buf: Buffer | null) => sock.sendMessage(chat, {
             ...(buf ? { image: buf, caption: txt } : { text: txt }),

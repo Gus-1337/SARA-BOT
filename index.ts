@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { guardarLids } from './lib/lid.ts';
 import { reforzarEnvios } from './lib/imagen.ts';
-import { mensajeEncuesta, votoEncuesta } from './lib/encuesta.ts';
 import { handler, cargarComandos } from './handler.ts';
 import { banner, log, caja, logMensaje } from './lib/consola.ts';
 import { ajustesDe } from './lib/grupos.ts';
@@ -190,8 +189,7 @@ async function abrirSocket(): Promise<void> {
         browser: Browsers.macOS('Safari'),
         markOnlineOnConnect: false,
         generateHighQualityLinkPreview: false,
-        syncFullHistory: false,
-        getMessage: async (key: any) => mensajeEncuesta(key)
+        syncFullHistory: false
     });
 
     socketActivo = sock;
@@ -349,22 +347,6 @@ async function abrirSocket(): Promise<void> {
         }
     });
 
-    sock.ev.on('messages.update', async (updates: any[]) => {
-        for (const u of updates || []) {
-            try {
-                const voto = votoEncuesta(u, String(sock?.user?.id || ''));
-                if (!voto) continue;
-                const fake = {
-                    key: { remoteJid: voto.chat, participant: voto.voter, fromMe: false, id: 'poll-' + Date.now() },
-                    pushName: voto.pushName || 'usuario',
-                    message: { conversation: voto.comando }
-                };
-                await handler(sock, fake);
-            } catch (e: any) {
-                log.error('encuesta: ' + String(e?.message || e).slice(0, 160));
-            }
-        }
-    });
 }
 
 process.on('unhandledRejection', (e: any) => {

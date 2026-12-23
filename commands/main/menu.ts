@@ -1,7 +1,6 @@
 import { config } from '../../config.ts';
 import { listaComandos } from '../../handler.ts';
 import { resolverNumeros } from '../../lib/lid.ts';
-import { guardarEncuesta } from '../../lib/encuesta.ts';
 
 const IMAGEN_MENU = 'https://d0mwa043ankuvadx.public.blob.vercel-storage.com/nyx/XybE27Y.jpg';
 const IMAGENES_CATEGORIA: Record<string, string> = {};
@@ -98,7 +97,7 @@ export default {
         const numero = numeros.find((n) => n.length <= 13) || numeroDe(sender);
         const { cats, orden, total } = juntar();
         const carg = String(args[0] || '').toLowerCase();
-        const pie = `✦ ${config.footer} · by ${config.devName}`;
+        const pie = `✕ - ${config.footer} </>`;
 
         if (carg && cats.has(carg)) {
             const cmds = cats.get(carg)!;
@@ -132,13 +131,29 @@ ${bloqueBot(p, total)}
 ${bloqueUsuario(pushName, numero, isOwner)}
 
 ⌯ categorías
-${['all', ...orden].map((c) => `- ${c}`).join('\n')}
+${['all', ...orden].map((c) => `• ${c}`).join('\n')}
 
 ${pie}`;
 
-        const r = await enviarMenu(sock, chat, msg, undefined, txt, [], [], sender);
-        await enviarEncuesta(sock, chat, msg, p, orden, pushName);
-        return r;
+        const secciones = [
+            {
+                title: 'Categorías',
+                rows: [
+                    { title: 'Lista completa', description: `Ver los ${total} comandos`, id: `${p}menu all` },
+                    ...orden.slice(0, 7).map((c) => ({ title: `${infoDe(c).icono}  ${infoDe(c).nombre}`, description: `${cats.get(c)!.length} comandos`, id: `${p}menu ${c}` }))
+                ]
+            },
+            {
+                title: 'Información',
+                rows: [
+                    { title: '◈  Ping', description: 'Velocidad del bot', id: `${p}ping` },
+                    { title: '♛  Owner', description: 'Contacto del creador', id: `${p}owner` }
+                ]
+            }
+        ];
+        const botones = [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Menu', sections: secciones }) }];
+        const clasicos = [{ text: 'Menu', sections: secciones }];
+        return enviarMenu(sock, chat, msg, undefined, txt, botones, clasicos, sender);
     }
 };
 
@@ -162,13 +177,4 @@ async function enviarMenu(sock: any, chat: string, msg: any, categoria: string |
         }
     }
     throw ultimo;
-}
-
-async function enviarEncuesta(sock: any, chat: string, msg: any, p: string, orden: string[], pushName: string) {
-    const opciones: Record<string, string> = { 'Menú completo': `${p}menu all` };
-    for (const c of orden) opciones[infoDe(c).nombre] = `${p}menu ${c}`;
-    const valores = Object.keys(opciones).slice(0, 12);
-    const enviada = await sock.sendMessage(chat, { poll: { name: 'Elige una categoría', values: valores, selectableCount: 1 } }, { quoted: msg });
-    const mapa = Object.fromEntries(valores.map((v) => [v, opciones[v]]));
-    guardarEncuesta(enviada?.key?.id, chat, enviada?.message, mapa, pushName);
 }
